@@ -6,237 +6,501 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080910">
 <title>GENESIS</title>
-
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  padding: 24px 16px;
-  background: #080910;
-  color: #e8e6ff;
-  font-family: system-ui, sans-serif;
+*{box-sizing:border-box}
+body{
+margin:0;background:#080910;color:#e8e6ff;
+font-family:system-ui,sans-serif;
+padding:20px 14px 100px
 }
-
-main {
-  max-width: 650px;
-  margin: auto;
+main{max-width:750px;margin:auto}
+h1{text-align:center;letter-spacing:9px;font-weight:300;margin-bottom:5px}
+h2{font-weight:500}
+.subtitle{text-align:center;color:#9690b0;font-size:11px;letter-spacing:3px;margin-bottom:24px}
+.panel{
+background:#11121e;border:1px solid #302943;
+border-radius:15px;padding:17px;margin:15px 0
 }
-
-h1 {
-  text-align: center;
-  letter-spacing: 10px;
-  font-weight: 300;
-  margin-bottom: 5px;
+.label{font-size:11px;letter-spacing:2px;color:#9690b0}
+#clock{font-size:32px;margin:8px 0;font-variant-numeric:tabular-nums}
+button,input,select,textarea{
+font:inherit;border:1px solid #443963;
+border-radius:10px;color:#e8e6ff;background:#1b172b
 }
-
-.subtitle {
-  text-align: center;
-  color: #8b86aa;
-  font-size: 12px;
-  letter-spacing: 3px;
+button{padding:12px;cursor:pointer}
+button.primary{background:#423168;width:100%;margin-top:12px}
+input,select,textarea{
+display:block;width:100%;padding:13px;margin:8px 0 15px;font-size:16px
 }
-
-.universe {
-  height: 260px;
-  margin: 25px 0;
-  border: 1px solid #29253e;
-  border-radius: 18px;
-  background: radial-gradient(
-    circle, #171126, #080910 65%
-  );
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
+textarea{min-height:110px;resize:vertical}
+canvas{
+display:block;width:100%;height:330px;
+border:1px solid #302943;border-radius:15px;
+background:#080910
 }
-
-.singularity {
-  width: 10px;
-  height: 10px;
-  background: #d9caff;
-  border-radius: 50%;
-  box-shadow: 0 0 30px 10px #805ad5;
+nav{
+position:fixed;bottom:0;left:0;right:0;
+background:#11121e;border-top:1px solid #302943;
+display:flex;justify-content:center;z-index:10;
+padding:10px 4px calc(10px + env(safe-area-inset-bottom))
 }
-
-.panel {
-  background: #10111c;
-  border: 1px solid #29253e;
-  border-radius: 15px;
-  padding: 18px;
-  margin-bottom: 15px;
+nav button{
+flex:1;max-width:150px;background:none;border:0;
+font-size:11px;padding:8px 2px;color:#9690b0
 }
-
-.label {
-  color: #9690b0;
-  font-size: 12px;
-  letter-spacing: 2px;
-}
-
-#clock {
-  font-size: 36px;
-  margin: 12px 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.line {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid #242437;
-}
-
-button {
-  width: 100%;
-  padding: 15px;
-  margin-top: 12px;
-  border: 1px solid #6554a0;
-  border-radius: 10px;
-  background: #211a39;
-  color: #e8e6ff;
-  font-size: 15px;
-}
-
-footer {
-  text-align: center;
-  color: #69647f;
-  font-size: 11px;
-  margin-top: 25px;
-}
+nav button.active{color:#e0d2ff;background:#272039}
+nav span{display:block;font-size:21px;margin-bottom:4px}
+.line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #282438}
+small{color:#9690b0}
+.hidden{display:none}
+.item{border:1px solid #302943;border-radius:12px;padding:14px;margin:12px 0}
+.item h3{margin:5px 0;overflow-wrap:anywhere}
+.item p{white-space:pre-wrap;overflow-wrap:anywhere;color:#bcb5d4;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.danger{color:#ffb1b1}
+.event{padding:12px 0;border-bottom:1px solid #282438;overflow-wrap:anywhere}
+#notice{color:#b9a7ef;font-size:13px;min-height:20px}
+footer{text-align:center;font-size:11px;color:#79728e;margin:25px 0}
 </style>
 </head>
-
 <body>
 <main>
-
 <h1>GENESIS</h1>
-<div class="subtitle">
-  MOTOR DA REALIDADE
-</div>
+<div class="subtitle">MOTOR DA REALIDADE</div>
 
-<div class="universe">
-  <div class="singularity"></div>
-</div>
-
+<section id="world">
+<canvas id="space"></canvas>
 <div class="panel">
-  <div class="label">TEMPO UNIVERSAL</div>
-  <div id="clock">00:00:00</div>
-  <div id="status">Inicializando...</div>
-  <button id="toggle">
-    Congelar universo
-  </button>
+<div class="label">TEMPO UNIVERSAL</div>
+<div id="clock">00:00:00</div>
+<div id="status"></div>
+<button class="primary" id="toggle">Congelar universo</button>
 </div>
-
 <div class="panel">
-  <div class="label">ESTADO DA REALIDADE</div>
-  <div class="line">
-    <span>Dimensões</span><span>0</span>
-  </div>
-  <div class="line">
-    <span>Planetas</span><span>0</span>
-  </div>
-  <div class="line">
-    <span>Entidades</span><span>0</span>
-  </div>
-  <div class="line">
-    <span>Artefatos</span><span>0</span>
-  </div>
-  <div class="line">
-    <span>Realidade</span><span>Vazio</span>
-  </div>
+<div class="label">ESTADO DA REALIDADE</div>
+<div id="counts"></div>
 </div>
+</section>
 
+<section id="forge" class="hidden">
+<h2>Forja do Criador</h2>
+<p><small>Materialize um novo elemento na realidade.</small></p>
 <div class="panel">
-  <div class="label">AUTORIDADE</div>
-  <h3>Criador</h3>
-  <p>O universo aguarda sua primeira criação.</p>
-  <div id="storage">Verificando armazenamento...</div>
+<form id="creationForm">
+<label>Nome da criação</label>
+<input id="name" required maxlength="100" placeholder="Ex: Eternium">
+<label>Natureza</label>
+<select id="type">
+<option>Dimensão</option>
+<option>Planeta</option>
+<option>Estrela</option>
+<option>Entidade</option>
+<option>Civilização</option>
+<option>Artefato</option>
+<option>Lei da realidade</option>
+<option>Outro</option>
+</select>
+<label>Descrição e código de existência</label>
+<textarea id="description" placeholder="Descreva sua natureza, propriedades, poderes, comportamento e características..."></textarea>
+<label>Cor de representação</label>
+<input type="color" id="color" value="#a78bfa">
+<button class="primary" id="createButton" type="submit">Materializar criação</button>
+<button type="button" id="cancelEdit" class="hidden">Cancelar edição</button>
+</form>
+<div id="notice"></div>
 </div>
+</section>
 
-<footer>
-  GENESIS v0.1 — O PRINCÍPIO
-</footer>
+<section id="archive" class="hidden">
+<h2>Acervo da Existência</h2>
+<input id="search" placeholder="Buscar criação...">
+<div id="collection"></div>
+</section>
 
+<section id="history" class="hidden">
+<h2>Crônicas do Universo</h2>
+<div class="panel" id="events"></div>
+</section>
+
+<section id="authority" class="hidden">
+<h2>Autoridade do Criador</h2>
+<div class="panel">
+<div class="label">ARMAZENAMENTO</div>
+<p id="storage">Verificando...</p>
+<button class="primary" id="export">Exportar backup</button>
+<button class="primary" id="import">Restaurar backup</button>
+<input type="file" id="backupFile" accept=".json,application/json" class="hidden">
+</div>
+<div class="panel">
+<div class="label">SISTEMA</div>
+<p>GENESIS v0.2</p>
+<small>As criações são armazenadas neste navegador. Seus códigos são preservados como dados, não executados automaticamente.</small>
+</div>
+</section>
+
+<footer>GENESIS v0.2 — A CRIAÇÃO</footer>
 </main>
 
+<nav>
+<button data-page="world" class="active"><span>◎</span>Realidade</button>
+<button data-page="forge"><span>✦</span>Forja</button>
+<button data-page="archive"><span>▤</span>Acervo</button>
+<button data-page="history"><span>◷</span>Crônicas</button>
+<button data-page="authority"><span>⚙</span>Autoridade</button>
+</nav>
+
 <script>
-const KEY = "genesis_universe_v1";
+"use strict";
 
-let state = {
-  time: 0,
-  paused: false
+const KEY="genesis_universe_v1";
+const $=id=>document.getElementById(id);
+const types=["Dimensão","Planeta","Estrela","Entidade","Civilização","Artefato","Lei da realidade","Outro"];
+
+let state={
+time:0,
+paused:false,
+objects:[],
+events:[]
 };
 
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && Number.isFinite(saved.time)) {
-    state.time = Math.max(0, saved.time);
-    state.paused = saved.paused === true;
-  }
-} catch (error) {}
+function normalize(data){
+if(!data || !Number.isFinite(data.time) || data.time<0)
+throw new Error("Backup inválido");
 
-let last = performance.now();
-
-function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-    document.getElementById("storage").textContent =
-      "Estado salvo neste dispositivo.";
-  } catch (error) {
-    document.getElementById("storage").textContent =
-      "Aviso: armazenamento indisponível.";
-  }
-}
-
-function update() {
-  const seconds = Math.floor(state.time);
-  const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
-  const m = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
-  const s = String(seconds % 60).padStart(2, "0");
-
-  document.getElementById("clock").textContent =
-    h + ":" + m + ":" + s;
-
-  document.getElementById("status").textContent =
-    state.paused ? "Universo congelado" : "Universo ativo";
-
-  document.getElementById("toggle").textContent =
-    state.paused ? "Retomar universo" : "Congelar universo";
-}
-
-function tick() {
-  const now = performance.now();
-  const delta = (now - last) / 1000;
-  last = now;
-
-  if (!state.paused && !document.hidden && delta < 2) {
-    state.time += delta;
-  }
-
-  update();
-  save();
-}
-
-document.getElementById("toggle").onclick = function() {
-  state.paused = !state.paused;
-  last = performance.now();
-  update();
-  save();
+return {
+time:data.time,
+paused:data.paused===true,
+objects:Array.isArray(data.objects)?data.objects.filter(o=>
+o && typeof o.id==="string" &&
+typeof o.name==="string" &&
+types.includes(o.type) &&
+typeof o.description==="string" &&
+typeof o.color==="string" &&
+Number.isFinite(o.x) &&
+Number.isFinite(o.y)
+):[],
+events:Array.isArray(data.events)?data.events.filter(e=>
+e && typeof e.text==="string" &&
+Number.isFinite(e.time)
+).slice(0,500):[]
 };
+}
 
-document.addEventListener("visibilitychange", function() {
-  last = performance.now();
-  save();
+try{
+const old=localStorage.getItem(KEY);
+if(old)state=normalize(JSON.parse(old));
+}catch(e){}
+
+let editing=null;
+let last=performance.now();
+
+function formatTime(value){
+const s=Math.floor(value);
+return [
+Math.floor(s/3600),
+Math.floor(s/60)%60,
+s%60
+].map(n=>String(n).padStart(2,"0")).join(":");
+}
+
+function save(){
+try{
+localStorage.setItem(KEY,JSON.stringify(state));
+$("storage").textContent="Estado salvo neste dispositivo.";
+return true;
+}catch(e){
+$("storage").textContent="Falha ao salvar. Exporte um backup.";
+return false;
+}
+}
+
+function log(text){
+state.events.unshift({time:state.time,text});
+state.events=state.events.slice(0,500);
+}
+
+function showPage(page){
+["world","forge","archive","history","authority"].forEach(id=>{
+$(id).classList.toggle("hidden",id!==page);
+});
+document.querySelectorAll("nav button").forEach(b=>{
+b.classList.toggle("active",b.dataset.page===page);
+});
+window.scrollTo(0,0);
+render();
+}
+
+document.querySelectorAll("nav button").forEach(b=>{
+b.onclick=()=>showPage(b.dataset.page);
 });
 
-window.addEventListener("pagehide", save);
+function make(tag,text,className){
+const el=document.createElement(tag);
+if(text!==undefined)el.textContent=text;
+if(className)el.className=className;
+return el;
+}
 
-setInterval(tick, 500);
+function renderClock(){
+$("clock").textContent=formatTime(state.time);
+$("status").textContent=state.paused?"Universo congelado":"Universo ativo";
+$("toggle").textContent=state.paused?"Retomar universo":"Congelar universo";
+}
 
-update();
+function renderCounts(){
+const box=$("counts");
+box.replaceChildren();
+types.forEach(type=>{
+const row=make("div",undefined,"line");
+row.append(
+make("span",type),
+make("span",String(state.objects.filter(o=>o.type===type).length))
+);
+box.append(row);
+});
+}
+
+function renderCollection(){
+const box=$("collection");
+box.replaceChildren();
+const query=$("search").value.toLowerCase();
+const objects=state.objects.filter(o=>
+(o.name+" "+o.type).toLowerCase().includes(query)
+);
+
+if(!objects.length){
+box.append(make("p","Nenhuma criação encontrada."));
+return;
+}
+
+objects.forEach(o=>{
+const card=make("div",undefined,"item");
+const label=make("small",o.type);
+const name=make("h3",o.name);
+if(/^#[0-9a-f]{6}$/i.test(o.color))name.style.color=o.color;
+const desc=make("p",o.description||"Sem descrição.");
+const actions=make("div",undefined,"actions");
+const edit=make("button","Modificar");
+edit.onclick=()=>editObject(o.id);
+const remove=make("button","Eliminar","danger");
+remove.onclick=()=>{
+if(!confirm("Eliminar "+o.name+" da realidade?"))return;
+state.objects=state.objects.filter(x=>x.id!==o.id);
+log(o.name+" foi eliminado da realidade.");
+save();
+render();
+};
+actions.append(edit,remove);
+card.append(label,name,desc,actions);
+box.append(card);
+});
+}
+
+function renderEvents(){
+const box=$("events");
+box.replaceChildren();
+if(!state.events.length){
+box.append(make("p","O universo ainda não possui acontecimentos."));
+}
+state.events.forEach(e=>{
+const item=make("div",undefined,"event");
+item.append(
+make("small",formatTime(e.time)),
+make("div",e.text)
+);
+box.append(item);
+});
+}
+
+function drawSpace(){
+const canvas=$("space");
+if(!canvas.clientWidth)return;
+const w=canvas.clientWidth;
+const h=330;
+const dpr=Math.min(devicePixelRatio||1,2);
+if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+canvas.width=Math.round(w*dpr);
+canvas.height=Math.round(h*dpr);
+}
+const ctx=canvas.getContext("2d");
+ctx.setTransform(dpr,0,0,dpr,0,0);
+ctx.fillStyle="#080910";
+ctx.fillRect(0,0,w,h);
+
+for(let i=0;i<90;i++){
+ctx.fillStyle=i%7===0?"#bcb5e0":"#39364f";
+ctx.beginPath();
+ctx.arc((i*137.53)%w,(i*71.31)%h,i%7===0?1:0.5,0,Math.PI*2);
+ctx.fill();
+}
+
+if(!state.objects.length){
+const glow=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,45);
+glow.addColorStop(0,"#a78bfa");
+glow.addColorStop(1,"#080910");
+ctx.fillStyle=glow;
+ctx.fillRect(w/2-45,h/2-45,90,90);
+ctx.fillStyle="#e8ddff";
+ctx.beginPath();
+ctx.arc(w/2,h/2,4,0,Math.PI*2);
+ctx.fill();
+}
+
+state.objects.forEach(o=>{
+const x=20+Math.max(0,Math.min(1,o.x))*(w-40);
+const y=20+Math.max(0,Math.min(1,o.y))*(h-60);
+const r=o.type==="Estrela"?12:o.type==="Planeta"?10:o.type==="Dimensão"?16:5;
+const color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:"#a78bfa";
+ctx.shadowColor=color;
+ctx.shadowBlur=15;
+ctx.fillStyle=color;
+ctx.beginPath();
+ctx.arc(x,y,r,0,Math.PI*2);
+ctx.fill();
+ctx.shadowBlur=0;
+ctx.fillStyle="#e8e6ff";
+ctx.font="10px system-ui";
+ctx.textAlign="center";
+ctx.fillText(o.name.slice(0,22),x,y+r+14);
+});
+}
+
+function render(){
+renderClock();
+renderCounts();
+renderCollection();
+renderEvents();
+drawSpace();
+}
+
+function resetForm(){
+editing=null;
+$("creationForm").reset();
+$("createButton").textContent="Materializar criação";
+$("cancelEdit").classList.add("hidden");
+}
+
+function editObject(id){
+const o=state.objects.find(x=>x.id===id);
+if(!o)return;
+editing=id;
+$("name").value=o.name;
+$("type").value=o.type;
+$("description").value=o.description;
+$("color").value=o.color;
+$("createButton").textContent="Salvar transformação";
+$("cancelEdit").classList.remove("hidden");
+$("notice").textContent="";
+showPage("forge");
+}
+
+$("cancelEdit").onclick=()=>{
+resetForm();
+showPage("archive");
+};
+
+$("creationForm").onsubmit=e=>{
+e.preventDefault();
+const name=$("name").value.trim();
+if(!name)return;
+
+const data={
+name,
+type:$("type").value,
+description:$("description").value,
+color:$("color").value
+};
+
+if(editing){
+const o=state.objects.find(x=>x.id===editing);
+if(o){
+Object.assign(o,data);
+log(name+" foi transformado pelo Criador.");
+}
+}else{
+state.objects.push({
+...data,
+id:crypto.randomUUID(),
+x:Math.random(),
+y:Math.random(),
+created:state.time
+});
+log(name+" passou a existir.");
+}
+
+const saved=save();
+resetForm();
+$("notice").textContent=saved?
+"Criação materializada e armazenada.":
+"Criação em memória. Falha ao salvar.";
+render();
+};
+
+$("search").oninput=renderCollection;
+
+$("toggle").onclick=()=>{
+state.paused=!state.paused;
+last=performance.now();
+log(state.paused?"O Criador congelou o tempo.":"O Criador retomou o tempo.");
+renderClock();
+save();
+};
+
+$("export").onclick=()=>{
+const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="genesis-backup.json";
+document.body.append(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+
+$("import").onclick=()=>$("backupFile").click();
+
+$("backupFile").onchange=async e=>{
+const file=e.target.files[0];
+if(!file)return;
+try{
+const restored=normalize(JSON.parse(await file.text()));
+if(!confirm("Substituir o universo atual pelo backup?"))return;
+state=restored;
+last=performance.now();
+resetForm();
+save();
+render();
+alert("Universo restaurado.");
+}catch(error){
+alert("Não foi possível restaurar este backup.");
+}finally{
+e.target.value="";
+}
+};
+
+function tick(){
+const now=performance.now();
+const delta=(now-last)/1000;
+last=now;
+if(!state.paused&&!document.hidden&&delta<2){
+state.time+=delta;
+}
+renderClock();
+save();
+}
+
+document.addEventListener("visibilitychange",()=>{
+last=performance.now();
+save();
+});
+
+window.addEventListener("pagehide",save);
+window.addEventListener("resize",drawSpace);
+
+setInterval(tick,500);
+render();
 save();
 </script>
-
 </body>
 </html>
