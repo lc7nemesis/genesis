@@ -822,5 +822,229 @@ render();
 save();
 setInterval(tick,500);
 </script>
-</body>
+<script>
+(function(){
+"use strict";
+
+const LIFE_STEP = 5;
+const MAX_BATCH = 100;
+
+function canonical(value){
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase()
+    .trim();
+}
+
+function clamp(n,min=0,max=100){
+  return Math.max(min,Math.min(max,n));
+}
+
+function random(min,max){
+  return Math.floor(
+    Math.random()*(max-min+1)
+  )+min;
+}
+
+function pick(list){
+  return list[
+    Math.floor(Math.random()*list.length)
+  ];
+}
+
+function getProperty(o,key,fallback=""){
+  const p=o.properties.find(
+    p=>canonical(p.key)===canonical(key)
+  );
+  return p?p.value:fallback;
+}
+
+function setProperty(o,key,value){
+  const p=o.properties.find(
+    p=>canonical(p.key)===canonical(key)
+  );
+
+  if(p){
+    p.value=String(value);
+  }else{
+    o.properties.push({
+      key:key,
+      value:String(value)
+    });
+  }
+}
+
+function numberProperty(o,key,fallback){
+  const value=getProperty(o,key,"");
+  const n=parseFloat(value.replace(",","."));
+  return Number.isFinite(n)?n:fallback;
+}
+
+function initializeLife(o){
+  if(o.type!=="Entidade")return;
+
+  const defaults={
+    "Espécie":"Humanoide",
+    "Idade":"25 anos",
+    "Saúde":"100",
+    "Energia":"100",
+    "Saciedade":"100",
+    "Descanso":"100",
+    "Personalidade":"Curioso",
+    "Estado vital":"Vivo",
+    "Atividade":"Despertando",
+    "Autonomia":"Total",
+    "Memórias":""
+  };
+
+  Object.entries(defaults).forEach(
+    ([key,value])=>{
+      if(getProperty(o,key,"")===""){
+        setProperty(o,key,value);
+      }
+    }
+  );
+}
+
+// FIM DO BLOCO 1
+  function hasPower(o,power){
+  const target=canonical(power);
+
+  return o.properties.some(p=>{
+    const key=canonical(p.key);
+    const value=canonical(p.value);
+
+    if(key==="mortalidade"&&target==="imortalidade"){
+      return ["imortal","imortalidade"].includes(value);
+    }
+
+    if(key===target){
+      return ["sim","true","ativo","1"].includes(value);
+    }
+
+    return key.startsWith("poder")&&
+      value.split(/[,;|]/).some(
+        v=>v.trim()===target
+      );
+  });
+}
+
+function memory(o,message){
+  const previous=getProperty(o,"Memórias","");
+  const entries=previous?
+    previous.split("\n").filter(Boolean):[];
+
+  entries.unshift(
+    "["+formatTime(state.time)+"] "+message
+  );
+
+  setProperty(
+    o,"Memórias",
+    entries.slice(0,20).join("\n")
+  );
+}
+
+function activity(o,value){
+  if(getProperty(o,"Atividade")!==value){
+    setProperty(o,"Atividade",value);
+    memory(o,"Iniciou atividade: "+value);
+  }
+}
+
+function simulate(o,seconds){
+  initializeLife(o);
+
+  if(canonical(getProperty(o,"Estado vital"))==="morto"){
+    return;
+  }
+
+  let health=clamp(numberProperty(o,"Saúde",100));
+  let energy=clamp(numberProperty(o,"Energia",100));
+  let food=clamp(numberProperty(o,"Saciedade",100));
+  let rest=clamp(numberProperty(o,"Descanso",100));
+  let age=numberProperty(o,"Idade",25);
+
+  const immortal=hasPower(o,"imortalidade");
+  const regeneration=hasPower(o,"regeneração");
+
+  if(!immortal){
+    age+=seconds/31536000;
+  }
+
+  food=clamp(food-seconds*0.035);
+  rest=clamp(rest-seconds*0.025);
+
+  const autonomy=canonical(
+    getProperty(o,"Autonomia")
+  );
+
+  if(["nenhuma","inativa","nao","0"].includes(autonomy)){
+    activity(o,"Aguardando o Criador");
+
+  }else if(food<30||
+    (getProperty(o,"Atividade")==="Alimentando-se"&&food<95)){
+
+    activity(o,"Alimentando-se");
+    food=clamp(food+seconds*1.4);
+    energy=clamp(energy+seconds*0.2);
+
+  }else if(rest<35||energy<25||
+    (getProperty(o,"Atividade")==="Descansando"&&
+    (rest<95||energy<95))){
+
+    activity(o,"Descansando");
+    rest=clamp(rest+seconds*1.5);
+    energy=clamp(energy+seconds*1.2);
+
+  }else{
+    const personality=canonical(
+      getProperty(o,"Personalidade")
+    );
+
+    if(personality.includes("reservado")||
+       personality.includes("cauteloso")){
+
+      activity(o,"Observando");
+      energy=clamp(energy-seconds*0.04);
+
+    }else{
+      activity(o,"Explorando");
+      energy=clamp(energy-seconds*0.08);
+
+      o.x=clamp(
+        o.x+(Math.random()-0.5)*seconds*0.008,
+        0,1
+      );
+
+      o.y=clamp(
+        o.y+(Math.random()-0.5)*seconds*0.008,
+        0,1
+      );
+    }
+  }
+
+  if(food<=0)health-=seconds*0.3;
+  if(rest<=0)health-=seconds*0.15;
+  if(regeneration)health+=seconds*0.8;
+  if(immortal)health=Math.max(1,health);
+
+  health=clamp(health);
+
+  if(health<=0&&!immortal){
+    setProperty(o,"Estado vital","Morto");
+    activity(o,"Sem atividade");
+    memory(o,"Sua vida terminou.");
+    log(o.name+" morreu.");
+  }
+
+  setProperty(o,"Saúde",health.toFixed(2));
+  setProperty(o,"Energia",energy.toFixed(2));
+  setProperty(o,"Saciedade",food.toFixed(2));
+  setProperty(o,"Descanso",rest.toFixed(2));
+  setProperty(o,"Idade",age.toFixed(8)+" anos");
+}
+
+// FIM DO BLOCO 2
+  </body>
 </html>
