@@ -3074,6 +3074,286 @@ render();
 save();
 
 // FIM DO BLOCO PODERES 5
+  // GENESIS v0.6.1 - REFINAMENTO
+
+const refinementStyle=document.createElement("style");
+
+refinementStyle.textContent=`
+  #locationProperties,
+  #lifePanel,
+  #socialPanel,
+  #powersPanel {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+
+  #lifePanel button,
+  #socialPanel button,
+  #powersPanel button {
+    margin:4px 4px 4px 0;
+    min-height:40px;
+    white-space:normal;
+  }
+
+  #socialPanel input,
+  #socialPanel select,
+  #powersPanel input,
+  #powersPanel select {
+    max-width:100%;
+    box-sizing:border-box;
+  }
+`;
+
+document.head.append(refinementStyle);
+
+function refineProperties(){
+  const panel=$("locationProperties");
+  const o=find(state.location);
+
+  if(!panel||!o)return;
+
+  const excluded=new Set([
+    "relacionamentos",
+    "memorias",
+    "memorias sociais",
+    "poderes personalizados"
+  ]);
+
+  panel.replaceChildren();
+
+  o.properties.forEach(p=>{
+    const key=canonical(p.key);
+
+    if(excluded.has(key))return;
+
+    let value=p.value;
+
+    if(key==="idade"){
+      const age=parseFloat(
+        String(value).replace(",",".")
+      );
+
+      if(Number.isFinite(age)){
+        value=age.toFixed(2)
+          .replace(".",",")+" anos";
+      }
+    }
+
+    const line=element("p");
+    const label=element("strong",p.key+": ");
+
+    line.append(
+      label,
+      document.createTextNode(String(value))
+    );
+
+    panel.append(line);
+  });
+}
+
+const renderBeforeRefinement=renderWorld;
+
+renderWorld=function(){
+  const focused=document.activeElement;
+
+  if(socialPanel.contains(focused)&&
+     ["INPUT","SELECT","TEXTAREA"]
+       .includes(focused.tagName)){
+    return;
+  }
+
+  renderBeforeRefinement();
+  refineProperties();
+};
+
+// FIM DO BLOCO REFINAMENTO 1
+  fight=function(a,b){
+  if(!canInteract(a)||!canInteract(b))return;
+
+  const strength=numberProperty(a,"Força",50);
+  const bonus=powerLevel(a,"Superforça");
+
+  const effectiveStrength=clamp(
+    strength*(1+bonus/50),0,200
+  );
+
+  const damage=clamp(
+    random(2,8)*(effectiveStrength/50),
+    0,30
+  );
+
+  const healthBefore=numberProperty(
+    b,"Saúde",100
+  );
+
+  receiveDamage(b,damage);
+
+  const healthAfter=numberProperty(
+    b,"Saúde",100
+  );
+
+  const actualDamage=Math.max(
+    0,healthBefore-healthAfter
+  );
+
+  changeRelation(a,b,-10);
+  changeRelation(b,a,-15);
+
+  changeMood(a,-3);
+  changeMood(b,-10);
+
+  changeReputation(a,-2);
+
+  if(actualDamage===0){
+    socialEvent(a,b,
+      a.name+" atacou "+b.name+
+      ", mas não causou dano."
+    );
+  }else{
+    socialEvent(a,b,
+      a.name+" atacou "+b.name+
+      " causando "+actualDamage.toFixed(2)+
+      " de dano efetivo."
+    );
+  }
+
+  if(canInteract(b)&&Math.random()<0.5){
+    const counterStrength=clamp(
+      numberProperty(b,"Força",50)*
+      (1+powerLevel(b,"Superforça")/50),
+      0,200
+    );
+
+    const counterDamage=clamp(
+      random(2,8)*(counterStrength/50),
+      0,30
+    );
+
+    const before=numberProperty(a,"Saúde",100);
+
+    receiveDamage(a,counterDamage);
+
+    const after=numberProperty(a,"Saúde",100);
+
+    const actualCounter=Math.max(
+      0,before-after
+    );
+
+    socialEvent(a,b,
+      b.name+" contra-atacou "+a.name+
+      " causando "+actualCounter.toFixed(2)+
+      " de dano efetivo."
+    );
+
+    if(isAlive(b)&&
+       hasPower(b,"Evolução adaptativa")){
+
+      setProperty(b,"Força",
+        Math.min(200,
+          numberProperty(b,"Força",50)+0.5
+        )
+      );
+    }
+  }
+
+  if(isAlive(a)&&
+     hasPower(a,"Evolução adaptativa")){
+
+    setProperty(a,"Força",
+      Math.min(200,strength+0.5)
+    );
+  }
+};
+
+// FIM DO BLOCO REFINAMENTO 2
+  refinementStyle.textContent+=`
+  html,body {
+    max-width:100%;
+    overflow-x:hidden;
+  }
+
+  .panel {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+    overflow-wrap:anywhere;
+  }
+
+  input,select,textarea {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+
+  #locationProperties p {
+    margin:8px 0;
+    line-height:1.5;
+  }
+`;
+
+function removeOldVersion(){
+  const authority=$("authority");
+
+  authority.querySelectorAll(
+    "h1,h2,h3,p"
+  ).forEach(item=>{
+    const text=item.textContent.trim();
+
+    if(/^GENESIS\s+v0\.[1-5](?![\d.])/i
+       .test(text)){
+      item.hidden=true;
+      item.style.display="none";
+    }
+  });
+}
+
+document.title="GENESIS v0.6.1";
+
+if(footer){
+  footer.textContent=
+    "GENESIS v0.6.1 — Refinamento";
+}
+
+versionPanel.replaceChildren(
+  element("h2","GENESIS v0.6.1"),
+  element("p","A Forja de Poderes"),
+  element("p","Motor biológico"),
+  element("p","Motor social"),
+  element("p","Combate autônomo"),
+  element("p","Poderes funcionais"),
+  element("p","Poderes personalizados"),
+  element("p","Distribuição aleatória"),
+  element("p","Gênese em Massa"),
+  element("p","Transferência em Massa"),
+  element("p","Interface refinada"),
+  element("p","Registro de dano efetivo")
+);
+
+const previousRefinementPage=showPage;
+
+showPage=function(page){
+  previousRefinementPage(page);
+
+  if(page==="authority"){
+    removeOldVersion();
+  }
+};
+
+document.querySelectorAll("nav button[data-page]")
+.forEach(button=>{
+  button.onclick=()=>{
+    showPage(button.dataset.page);
+  };
+});
+
+removeOldVersion();
+render();
+save();
+
+// FIM DO BLOCO REFINAMENTO 3
 
 })();
 </script>
