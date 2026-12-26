@@ -1046,5 +1046,516 @@ function simulate(o,seconds){
 }
 
 // FIM DO BLOCO 2
+  function element(tag,text,cls){
+  const e=document.createElement(tag);
+  if(text!==undefined)e.textContent=text;
+  if(cls)e.className=cls;
+  return e;
+}
+
+function lifeButton(text,action){
+  const b=element("button",text);
+  b.type="button";
+  b.onclick=action;
+  return b;
+}
+
+const lifePanel=element("div",undefined,"panel");
+lifePanel.id="lifePanel";
+
+$("locationProperties").after(lifePanel);
+
+function renderLife(){
+  const o=find(state.location);
+
+  lifePanel.replaceChildren();
+  lifePanel.hidden=!o||o.type!=="Entidade";
+
+  if(lifePanel.hidden)return;
+
+  initializeLife(o);
+
+  lifePanel.append(
+    element("h2","Estado biológico"),
+    element("h3",o.name),
+    element("p",getProperty(o,"Estado vital")),
+    element("p",getProperty(o,"Atividade"))
+  );
+
+  const metrics=[
+    ["Saúde","#4ade80"],
+    ["Energia","#60a5fa"],
+    ["Saciedade","#eab308"],
+    ["Descanso","#a78bfa"]
+  ];
+
+  metrics.forEach(([key,color])=>{
+    const value=clamp(
+      numberProperty(o,key,100)
+    );
+
+    const label=element(
+      "p",key+": "+Math.round(value)+"%"
+    );
+
+    const track=element("div");
+    track.style.background="#29253e";
+    track.style.height="8px";
+    track.style.borderRadius="8px";
+    track.style.overflow="hidden";
+
+    const bar=element("div");
+    bar.style.width=value+"%";
+    bar.style.height="100%";
+    bar.style.background=color;
+
+    track.append(bar);
+    lifePanel.append(label,track);
+  });
+
+  lifePanel.append(
+    element("h3","Poderes funcionais"),
+    element("p","Imortalidade: "+
+      (hasPower(o,"imortalidade")?
+      "Ativa":"Inativa")),
+    element("p","Regeneração: "+
+      (hasPower(o,"regeneração")?
+      "Ativa":"Inativa")),
+    element("h3","Autoridade do Criador")
+  );
+
+  function update(){
+    save();
+    render();
+  }
+
+  lifePanel.append(
+
+    lifeButton("Restaurar vitalidade",()=>{
+      ["Saúde","Energia","Saciedade","Descanso"]
+      .forEach(key=>setProperty(o,key,100));
+
+      memory(o,"Vitalidade restaurada pelo Criador.");
+      update();
+    }),
+
+    lifeButton("Conceder imortalidade",()=>{
+      setProperty(o,"Imortalidade","Sim");
+      memory(o,"Recebeu imortalidade.");
+      update();
+    }),
+
+    lifeButton("Conceder regeneração",()=>{
+      setProperty(o,"Regeneração","Sim");
+      memory(o,"Recebeu regeneração.");
+      update();
+    }),
+
+    lifeButton("Alternar autonomia",()=>{
+      const current=canonical(
+        getProperty(o,"Autonomia")
+      );
+
+      setProperty(o,"Autonomia",
+        current==="nenhuma"?"Total":"Nenhuma"
+      );
+
+      update();
+    }),
+
+    lifeButton("Ressuscitar",()=>{
+      if(canonical(getProperty(o,"Estado vital"))!=="morto"){
+        alert("Esta entidade já está viva.");
+        return;
+      }
+
+      setProperty(o,"Estado vital","Vivo");
+
+      ["Saúde","Energia","Saciedade","Descanso"]
+      .forEach(key=>setProperty(o,key,100));
+
+      activity(o,"Despertando");
+      memory(o,"Ressuscitado pelo Criador.");
+      update();
+    })
+  );
+
+  const memories=element(
+    "p",
+    getProperty(o,"Memórias")||
+    "Nenhuma experiência registrada."
+  );
+
+  memories.style.whiteSpace="pre-wrap";
+
+  lifePanel.append(
+    element("h3","Memórias individuais"),
+    memories
+  );
+}
+
+const originalRenderWorld=renderWorld;
+
+renderWorld=function(){
+  originalRenderWorld();
+  renderLife();
+};
+
+// FIM DO BLOCO 3
+  const names=[
+  "Kael","Nyra","Orion","Lyra",
+  "Tharon","Erya","Nox","Veyra",
+  "Atlas","Zarek","Iris","Elara",
+  "Soren","Astra","Kira","Eon"
+];
+
+const species=[
+  "Humano","Humanoide","Celestial",
+  "Elemental","Ser etéreo","Alienígena"
+];
+
+const personalities=[
+  "Curioso","Reservado","Corajoso",
+  "Pacífico","Explorador","Cauteloso",
+  "Sociável","Independente"
+];
+
+const colors=[
+  "#a78bfa","#60a5fa","#4ade80",
+  "#f59e0b","#f472b6","#818cf8"
+];
+
+const batchPanel=element("div",undefined,"panel");
+
+batchPanel.append(
+  element("h2","Gênese em Massa"),
+  element("p","Materialize múltiplas existências.")
+);
+
+function batchField(label,tag){
+  const input=element(tag);
+  batchPanel.append(
+    element("label",label),
+    input
+  );
+  return input;
+}
+
+function addOption(select,value,text){
+  const option=element("option",text);
+  option.value=value;
+  select.append(option);
+}
+
+const batchType=batchField(
+  "Natureza das criações","select"
+);
+
+types.forEach(type=>{
+  addOption(batchType,type,type);
+});
+
+batchType.value="Entidade";
+
+const batchAmount=batchField(
+  "Quantidade (1 a 100)","input"
+);
+
+batchAmount.type="number";
+batchAmount.min="1";
+batchAmount.max="100";
+batchAmount.value="10";
+
+const batchParent=batchField(
+  "Local de existência","select"
+);
+
+const batchPrefix=batchField(
+  "Prefixo dos nomes","input"
+);
+
+batchPrefix.placeholder="Vazio = automático";
+
+const batchSpecies=batchField(
+  "Espécie","input"
+);
+
+batchSpecies.placeholder="Vazio = aleatória";
+
+const batchPersonality=batchField(
+  "Personalidade","input"
+);
+
+batchPersonality.placeholder="Vazio = aleatória";
+
+const batchPower=batchField(
+  "Distribuição de poderes","select"
+);
+
+addOption(batchPower,"none","Nenhum");
+addOption(batchPower,"random","Aleatórios");
+addOption(batchPower,"immortal","Todos imortais");
+addOption(batchPower,"regen","Todos regenerativos");
+addOption(batchPower,"both","Ambos os poderes");
+
+const batchChance=batchField(
+  "Chance de poder aleatório (%)","input"
+);
+
+batchChance.type="number";
+batchChance.min="0";
+batchChance.max="100";
+batchChance.value="5";
+
+const batchDescription=batchField(
+  "Descrição compartilhada","textarea"
+);
+
+const batchProperties=batchField(
+  "Propriedades compartilhadas","textarea"
+);
+
+batchProperties.placeholder=
+  "Força: 100\nOrigem: Aether";
+
+function updateBatchParents(){
+  batchParent.replaceChildren();
+
+  addOption(batchParent,"","GENESIS");
+
+  state.objects.forEach(o=>{
+    addOption(batchParent,o.id,fullPath(o.id));
+  });
+
+  batchParent.value=state.location||"";
+}
+
+function generateBatch(){
+  const count=Number(batchAmount.value);
+  const chance=Number(batchChance.value);
+  const parent=batchParent.value||null;
+
+  if(!Number.isInteger(count)||
+     count<1||count>MAX_BATCH){
+    alert("Escolha entre 1 e 100.");
+    return;
+  }
+
+  if(!Number.isFinite(chance)||
+     chance<0||chance>100){
+    alert("Chance inválida.");
+    return;
+  }
+
+  if(parent&&!find(parent)){
+    alert("Local inválido.");
+    return;
+  }
+
+  if(!confirm("Criar "+count+" existências?")){
+    return;
+  }
+
+  const used=new Set(
+    state.objects.map(o=>o.name)
+  );
+
+  for(let i=0;i<count;i++){
+    const type=batchType.value;
+
+    const base=batchPrefix.value.trim()||
+      (type==="Entidade"?pick(names):type);
+
+    let suffix=random(1000,9999);
+    let name=base+"-"+suffix;
+
+    while(used.has(name)){
+      suffix++;
+      name=base+"-"+suffix;
+    }
+
+    used.add(name);
+
+    const o={
+      id:crypto.randomUUID(),
+      name:name,
+      type:type,
+      parent:parent,
+      description:batchDescription.value,
+      color:pick(colors),
+      x:Math.random(),
+      y:Math.random(),
+      created:state.time,
+      properties:[]
+    };
+
+    if(type==="Entidade"){
+      initializeLife(o);
+
+      setProperty(o,"Espécie",
+        batchSpecies.value.trim()||pick(species)
+      );
+
+      setProperty(o,"Personalidade",
+        batchPersonality.value.trim()||
+        pick(personalities)
+      );
+
+      setProperty(o,"Idade",
+        random(18,60)+" anos"
+      );
+
+      setProperty(o,"Inteligência",
+        random(60,140)
+      );
+
+      setProperty(o,"Energia",random(75,100));
+
+      const mode=batchPower.value;
+
+      if(mode==="immortal"||mode==="both"){
+        setProperty(o,"Imortalidade","Sim");
+      }
+
+      if(mode==="regen"||mode==="both"){
+        setProperty(o,"Regeneração","Sim");
+      }
+
+      if(mode==="random"&&
+         Math.random()*100<chance){
+
+        setProperty(o,
+          pick(["Imortalidade","Regeneração"]),
+          "Sim"
+        );
+      }
+
+      memory(o,"Passou a existir.");
+    }
+
+    batchProperties.value.split("\n")
+    .forEach(line=>{
+      const index=line.indexOf(":");
+
+      if(index>0){
+        const key=line.slice(0,index).trim();
+        const value=line.slice(index+1).trim();
+
+        if(key)setProperty(o,key,value);
+      }
+    });
+
+    state.objects.push(o);
+  }
+
+  log(count+" existências materializadas.");
+
+  save();
+  render();
+  updateBatchParents();
+
+  alert(count+" existências criadas.");
+}
+
+batchPanel.append(
+  lifeButton("Materializar em massa",generateBatch)
+);
+
+$("forge").append(batchPanel);
+
+// FIM DO BLOCO 4
+  const originalShowPage=showPage;
+
+showPage=function(page){
+  originalShowPage(page);
+
+  if(page==="forge"){
+    updateBatchParents();
+  }
+};
+
+document.querySelectorAll("nav button[data-page]")
+.forEach(button=>{
+  button.onclick=()=>{
+    showPage(button.dataset.page);
+  };
+});
+
+state.objects.forEach(initializeLife);
+
+document.title="GENESIS v0.4";
+
+const footer=document.querySelector("footer");
+
+if(footer){
+  footer.textContent=
+    "GENESIS v0.4 — O Despertar da Vida";
+}
+
+const versionPanel=element("div",undefined,"panel");
+
+versionPanel.append(
+  element("h2","GENESIS v0.4"),
+  element("p","O Despertar da Vida"),
+  element("p","Motor biológico"),
+  element("p","Comportamento autônomo"),
+  element("p","Poderes funcionais"),
+  element("p","Gênese em Massa")
+);
+
+$("authority").append(versionPanel);
+
+let previousTime=state.time;
+let accumulated=0;
+
+document.addEventListener("visibilitychange",()=>{
+  previousTime=state.time;
+  accumulated=0;
+});
+
+setInterval(()=>{
+  const now=state.time;
+  const delta=now-previousTime;
+
+  previousTime=now;
+
+  if(document.hidden||
+     state.paused||
+     delta<0||
+     delta>2){
+
+    accumulated=0;
+    return;
+  }
+
+  accumulated+=delta;
+
+  if(accumulated<LIFE_STEP)return;
+
+  const elapsed=accumulated;
+  accumulated=0;
+
+  state.objects.forEach(o=>{
+    if(o.type==="Entidade"){
+      simulate(o,elapsed);
+    }
+  });
+
+  save();
+
+  if(!$("world").classList.contains("hidden")){
+    renderWorld();
+  }
+
+},500);
+
+updateBatchParents();
+render();
+save();
+
+// FIM DO BLOCO 5
+
+})();
+</script>
   </body>
 </html>
