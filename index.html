@@ -1,0 +1,242 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080910">
+<title>GENESIS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px 16px;
+  background: #080910;
+  color: #e8e6ff;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 650px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  letter-spacing: 10px;
+  font-weight: 300;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #8b86aa;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+.universe {
+  height: 260px;
+  margin: 25px 0;
+  border: 1px solid #29253e;
+  border-radius: 18px;
+  background: radial-gradient(
+    circle, #171126, #080910 65%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.singularity {
+  width: 10px;
+  height: 10px;
+  background: #d9caff;
+  border-radius: 50%;
+  box-shadow: 0 0 30px 10px #805ad5;
+}
+
+.panel {
+  background: #10111c;
+  border: 1px solid #29253e;
+  border-radius: 15px;
+  padding: 18px;
+  margin-bottom: 15px;
+}
+
+.label {
+  color: #9690b0;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+#clock {
+  font-size: 36px;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid #242437;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  border: 1px solid #6554a0;
+  border-radius: 10px;
+  background: #211a39;
+  color: #e8e6ff;
+  font-size: 15px;
+}
+
+footer {
+  text-align: center;
+  color: #69647f;
+  font-size: 11px;
+  margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>GENESIS</h1>
+<div class="subtitle">
+  MOTOR DA REALIDADE
+</div>
+
+<div class="universe">
+  <div class="singularity"></div>
+</div>
+
+<div class="panel">
+  <div class="label">TEMPO UNIVERSAL</div>
+  <div id="clock">00:00:00</div>
+  <div id="status">Inicializando...</div>
+  <button id="toggle">
+    Congelar universo
+  </button>
+</div>
+
+<div class="panel">
+  <div class="label">ESTADO DA REALIDADE</div>
+  <div class="line">
+    <span>Dimensões</span><span>0</span>
+  </div>
+  <div class="line">
+    <span>Planetas</span><span>0</span>
+  </div>
+  <div class="line">
+    <span>Entidades</span><span>0</span>
+  </div>
+  <div class="line">
+    <span>Artefatos</span><span>0</span>
+  </div>
+  <div class="line">
+    <span>Realidade</span><span>Vazio</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="label">AUTORIDADE</div>
+  <h3>Criador</h3>
+  <p>O universo aguarda sua primeira criação.</p>
+  <div id="storage">Verificando armazenamento...</div>
+</div>
+
+<footer>
+  GENESIS v0.1 — O PRINCÍPIO
+</footer>
+
+</main>
+
+<script>
+const KEY = "genesis_universe_v1";
+
+let state = {
+  time: 0,
+  paused: false
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Number.isFinite(saved.time)) {
+    state.time = Math.max(0, saved.time);
+    state.paused = saved.paused === true;
+  }
+} catch (error) {}
+
+let last = performance.now();
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    document.getElementById("storage").textContent =
+      "Estado salvo neste dispositivo.";
+  } catch (error) {
+    document.getElementById("storage").textContent =
+      "Aviso: armazenamento indisponível.";
+  }
+}
+
+function update() {
+  const seconds = Math.floor(state.time);
+  const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+  const m = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const s = String(seconds % 60).padStart(2, "0");
+
+  document.getElementById("clock").textContent =
+    h + ":" + m + ":" + s;
+
+  document.getElementById("status").textContent =
+    state.paused ? "Universo congelado" : "Universo ativo";
+
+  document.getElementById("toggle").textContent =
+    state.paused ? "Retomar universo" : "Congelar universo";
+}
+
+function tick() {
+  const now = performance.now();
+  const delta = (now - last) / 1000;
+  last = now;
+
+  if (!state.paused && !document.hidden && delta < 2) {
+    state.time += delta;
+  }
+
+  update();
+  save();
+}
+
+document.getElementById("toggle").onclick = function() {
+  state.paused = !state.paused;
+  last = performance.now();
+  update();
+  save();
+};
+
+document.addEventListener("visibilitychange", function() {
+  last = performance.now();
+  save();
+});
+
+window.addEventListener("pagehide", save);
+
+setInterval(tick, 500);
+
+update();
+save();
+</script>
+
+</body>
+</html>
