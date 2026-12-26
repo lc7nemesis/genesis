@@ -2328,6 +2328,752 @@ render();
 save();
 
 // FIM DO BLOCO SOCIAL 5
+  // GENESIS v0.6 - CORRECOES
+
+const internalProperties=new Set([
+  "relacionamentos",
+  "memorias sociais",
+  "memorias",
+  "poderes personalizados"
+]);
+
+function cleanPropertyDisplay(){
+  const panel=$("locationProperties");
+
+  if(!panel)return;
+
+  Array.from(panel.children).forEach(child=>{
+    const text=canonical(child.textContent);
+    const separator=text.indexOf(":");
+
+    if(separator<0)return;
+
+    const key=text.slice(0,separator).trim();
+
+    if(internalProperties.has(key)){
+      child.hidden=true;
+    }
+  });
+}
+
+const renderBeforeCorrection=renderWorld;
+
+renderWorld=function(){
+  const focused=document.activeElement;
+
+  if(socialPanel.contains(focused)&&
+     ["INPUT","SELECT","TEXTAREA"]
+     .includes(focused.tagName)){
+    return;
+  }
+
+  const oldSelect=socialPanel.querySelector("select");
+  const oldInput=socialPanel.querySelector("input");
+
+  const oldLocation=socialPanel.dataset.entity;
+  const selected=oldSelect?oldSelect.value:null;
+  const affinity=oldInput?oldInput.value:null;
+
+  renderBeforeCorrection();
+
+  cleanPropertyDisplay();
+
+  socialPanel.dataset.entity=state.location||"";
+
+  if(oldLocation===(state.location||"")){
+    const newSelect=socialPanel.querySelector("select");
+    const newInput=socialPanel.querySelector("input");
+
+    if(newSelect&&selected!==null){
+      const exists=Array.from(newSelect.options)
+        .some(option=>option.value===selected);
+
+      if(exists)newSelect.value=selected;
+    }
+
+    if(newInput&&affinity!==null){
+      newInput.value=affinity;
+    }
+  }
+};
+
+// FIM DO BLOCO PODERES 1
+  const powerCatalog=[
+  "Imortalidade",
+  "Regeneração",
+  "Superforça",
+  "Invulnerabilidade",
+  "Supervelocidade",
+  "Teletransporte",
+  "Cura",
+  "Absorção",
+  "Invisibilidade",
+  "Evolução adaptativa"
+];
+
+function powerLevel(o,power){
+  if(!hasPower(o,power))return 0;
+
+  return clamp(
+    numberProperty(o,"Intensidade "+power,50),
+    1,100
+  );
+}
+
+const previousDamage=receiveDamage;
+
+receiveDamage=function(o,damage){
+  const protection=powerLevel(
+    o,"Invulnerabilidade"
+  );
+
+  const finalDamage=damage*
+    (1-protection/100);
+
+  previousDamage(o,finalDamage);
+};
+
+const previousFight=fight;
+
+fight=function(a,b){
+  const strength=numberProperty(a,"Força",50);
+  const bonus=powerLevel(a,"Superforça");
+
+  const original=a.properties.find(p=>
+    canonical(p.key)==="forca"
+  );
+
+  const oldValue=original?original.value:null;
+
+  if(bonus>0){
+    setProperty(a,"Força",
+      strength*(1+bonus/50)
+    );
+  }
+
+  try{
+    previousFight(a,b);
+  }finally{
+    if(bonus>0){
+      if(original){
+        original.value=oldValue;
+      }else{
+        oRemoveStrength(a);
+      }
+    }
+  }
+
+  if(isAlive(a)&&
+     hasPower(a,"Evolução adaptativa")){
+
+    setProperty(a,"Força",
+      Math.min(200,strength+0.5)
+    );
+  }
+};
+
+function oRemoveStrength(o){
+  o.properties=o.properties.filter(p=>
+    canonical(p.key)!=="forca"
+  );
+}
+
+const previousNearby=nearbyEntities;
+
+nearbyEntities=function(o){
+  return previousNearby(o).filter(other=>{
+    const invisibility=powerLevel(
+      other,"Invisibilidade"
+    );
+
+    return Math.random()>=invisibility/100;
+  });
+};
+
+const previousLifeSimulation=simulate;
+
+simulate=function(o,seconds){
+  const oldX=o.x;
+  const oldY=o.y;
+
+  previousLifeSimulation(o,seconds);
+
+  if(!isAlive(o)||!canInteract(o))return;
+
+  const speed=powerLevel(o,"Supervelocidade");
+
+  if(speed>0){
+    const multiplier=1+speed/25;
+
+    o.x=clamp(
+      oldX+(o.x-oldX)*multiplier,0,1
+    );
+
+    o.y=clamp(
+      oldY+(o.y-oldY)*multiplier,0,1
+    );
+  }
+
+  const teleport=powerLevel(o,"Teletransporte");
+
+  if(teleport>0&&
+     getProperty(o,"Atividade")==="Explorando"&&
+     Math.random()<teleport/1000){
+
+    o.x=Math.random();
+    o.y=Math.random();
+
+    memory(o,"Utilizou teletransporte.");
+  }
+};
+
+const previousPowerInteraction=socialInteraction;
+
+socialInteraction=function(a,b){
+  previousPowerInteraction(a,b);
+
+  if(!isAlive(a)||!isAlive(b))return;
+
+  const affinity=relationScore(a,b);
+  const healing=powerLevel(a,"Cura");
+  const absorption=powerLevel(a,"Absorção");
+
+  const health=numberProperty(b,"Saúde",100);
+
+  if(healing>0&&affinity>=20&&health<100){
+    setProperty(b,"Saúde",
+      clamp(health+healing/5).toFixed(2)
+    );
+
+    socialEvent(a,b,
+      a.name+" curou "+b.name+"."
+    );
+  }
+
+  if(absorption>0&&affinity<=-20){
+    const energy=numberProperty(b,"Energia",100);
+    const drained=Math.min(energy,absorption/5);
+
+    setProperty(b,"Energia",
+      clamp(energy-drained).toFixed(2)
+    );
+
+    setProperty(a,"Energia",
+      clamp(
+        numberProperty(a,"Energia",100)+drained
+      ).toFixed(2)
+    );
+
+    socialEvent(a,b,
+      a.name+" absorveu energia de "+b.name+"."
+    );
+  }
+};
+
+// FIM DO BLOCO PODERES 2
+  function customPowers(o){
+  try{
+    const data=JSON.parse(
+      getProperty(o,"Poderes personalizados","[]")
+    );
+
+    return Array.isArray(data)?data:[];
+  }catch(error){
+    return [];
+  }
+}
+
+const originalHasPower=hasPower;
+
+hasPower=function(o,power){
+  if(originalHasPower(o,power))return true;
+
+  return customPowers(o).some(p=>
+    p.active!==false&&
+    Array.isArray(p.effects)&&
+    p.effects.some(effect=>
+      canonical(effect)===canonical(power)
+    )
+  );
+};
+
+powerLevel=function(o,power){
+  let level=originalHasPower(o,power)?
+    clamp(
+      numberProperty(o,"Intensidade "+power,50),
+      1,100
+    ):0;
+
+  customPowers(o).forEach(p=>{
+    if(p.active!==false&&
+       Array.isArray(p.effects)&&
+       p.effects.some(effect=>
+         canonical(effect)===canonical(power)
+       )){
+
+      level=Math.max(
+        level,
+        clamp(Number(p.level)||50,1,100)
+      );
+    }
+  });
+
+  return level;
+};
+
+const powerForge=element("div",undefined,"panel");
+
+powerForge.append(
+  element("h2","Forja de Poderes"),
+  element("p","Crie habilidades personalizadas.")
+);
+
+function powerField(label,tag){
+  const field=element(tag);
+
+  powerForge.append(
+    element("label",label),
+    field
+  );
+
+  return field;
+}
+
+const customTarget=powerField(
+  "Entidade destinatária","select"
+);
+
+const customName=powerField(
+  "Nome do poder","input"
+);
+
+const customDescription=powerField(
+  "Descrição do poder","textarea"
+);
+
+const customLevel=powerField(
+  "Intensidade (1 a 100)","input"
+);
+
+customLevel.type="number";
+customLevel.min="1";
+customLevel.max="100";
+customLevel.value="50";
+
+const customRarity=powerField(
+  "Raridade","select"
+);
+
+["Comum","Incomum","Raro","Épico",
+ "Lendário","Divino","Único"]
+.forEach(rarity=>{
+  addOption(customRarity,rarity,rarity);
+});
+
+powerForge.append(
+  element("h3","Efeitos funcionais")
+);
+
+const effectInputs=[];
+
+powerCatalog.forEach(power=>{
+  const row=element("label");
+  const input=element("input");
+
+  input.type="checkbox";
+  input.style.width="auto";
+  input.style.marginRight="10px";
+
+  row.style.display="flex";
+  row.style.alignItems="center";
+
+  row.append(
+    input,
+    element("span",power)
+  );
+
+  powerForge.append(row);
+
+  effectInputs.push({power,input});
+});
+
+function updatePowerTargets(){
+  const selected=customTarget.value;
+
+  customTarget.replaceChildren();
+
+  state.objects.filter(o=>
+    o.type==="Entidade"
+  ).forEach(o=>{
+    addOption(
+      customTarget,o.id,fullPath(o.id)
+    );
+  });
+
+  if(find(selected)){
+    customTarget.value=selected;
+  }else{
+    const current=find(state.location);
+
+    if(current&&current.type==="Entidade"){
+      customTarget.value=current.id;
+    }
+  }
+}
+
+function forgeCustomPower(){
+  const target=find(customTarget.value);
+  const name=customName.value.trim();
+  const level=Number(customLevel.value);
+
+  const effects=effectInputs
+    .filter(item=>item.input.checked)
+    .map(item=>item.power);
+
+  if(!target||target.type!=="Entidade"||
+     !name||!effects.length||
+     !Number.isFinite(level)||
+     level<1||level>100){
+
+    alert("Preencha os campos do poder.");
+    return;
+  }
+
+  const powers=customPowers(target);
+
+  if(powers.some(p=>
+    canonical(p.name)===canonical(name)
+  )){
+    alert("Já existe um poder com esse nome.");
+    return;
+  }
+
+  powers.push({
+    id:crypto.randomUUID(),
+    name:name,
+    description:customDescription.value,
+    level:level,
+    rarity:customRarity.value,
+    effects:effects,
+    active:true
+  });
+
+  setProperty(
+    target,"Poderes personalizados",
+    JSON.stringify(powers)
+  );
+
+  memory(target,"Recebeu o poder "+name+".");
+  log(target.name+" recebeu o poder "+name+".");
+
+  save();
+  render();
+
+  customName.value="";
+  customDescription.value="";
+
+  effectInputs.forEach(item=>{
+    item.input.checked=false;
+  });
+
+  alert("Poder concedido com sucesso.");
+}
+
+powerForge.append(
+  lifeButton(
+    "Forjar e conceder poder",
+    forgeCustomPower
+  )
+);
+
+$("forge").append(powerForge);
+
+const previousPowerPage=showPage;
+
+showPage=function(page){
+  previousPowerPage(page);
+
+  if(page==="forge"){
+    updatePowerTargets();
+  }
+};
+
+document.querySelectorAll("nav button[data-page]")
+.forEach(button=>{
+  button.onclick=()=>{
+    showPage(button.dataset.page);
+  };
+});
+
+updatePowerTargets();
+
+// FIM DO BLOCO PODERES 3
+  const powerWeights=[
+  ["Regeneração",20],
+  ["Superforça",20],
+  ["Supervelocidade",15],
+  ["Cura",12],
+  ["Invisibilidade",10],
+  ["Absorção",8],
+  ["Teletransporte",6],
+  ["Invulnerabilidade",5],
+  ["Evolução adaptativa",3],
+  ["Imortalidade",1]
+];
+
+function randomFunctionalPower(){
+  let roll=Math.random()*100;
+
+  for(const [power,weight] of powerWeights){
+    roll-=weight;
+
+    if(roll<0)return power;
+  }
+
+  return "Regeneração";
+}
+
+const batchButton=Array.from(
+  batchPanel.querySelectorAll("button")
+).find(b=>
+  b.textContent==="Materializar em massa"
+);
+
+if(batchButton){
+  batchButton.onclick=function(){
+    const previousIds=new Set(
+      state.objects.map(o=>o.id)
+    );
+
+    const mode=batchPower.value;
+    const chance=Number(batchChance.value);
+
+    if(mode==="random"){
+      batchPower.value="none";
+    }
+
+    try{
+      generateBatch();
+    }finally{
+      batchPower.value=mode;
+    }
+
+    if(mode!=="random")return;
+
+    const created=state.objects.filter(o=>
+      !previousIds.has(o.id)&&
+      o.type==="Entidade"
+    );
+
+    created.forEach(o=>{
+      if(Math.random()*100>=chance)return;
+
+      const power=randomFunctionalPower();
+
+      setProperty(o,power,"Sim");
+
+      setProperty(
+        o,"Intensidade "+power,
+        random(10,100)
+      );
+
+      memory(o,"Nasceu com o poder "+power+".");
+    });
+
+    save();
+    render();
+  };
+}
+
+const powersPanel=element(
+  "div",undefined,"panel"
+);
+
+socialPanel.after(powersPanel);
+
+function renderPowers(){
+  const o=find(state.location);
+
+  powersPanel.replaceChildren();
+
+  powersPanel.hidden=
+    !o||o.type!=="Entidade";
+
+  if(powersPanel.hidden)return;
+
+  powersPanel.append(
+    element("h2","Poderes e habilidades")
+  );
+
+  const active=powerCatalog.filter(power=>
+    hasPower(o,power)
+  );
+
+  if(!active.length){
+    powersPanel.append(
+      element("p","Nenhum poder funcional.")
+    );
+  }
+
+  active.forEach(power=>{
+    const binary=[
+      "Imortalidade","Regeneração",
+      "Evolução adaptativa"
+    ].includes(power);
+
+    powersPanel.append(
+      element("p",power+
+        (binary?" — Ativo":
+        " — Intensidade "+powerLevel(o,power))
+      )
+    );
+  });
+
+  powersPanel.append(
+    element("h3","Poderes personalizados")
+  );
+
+  const powers=customPowers(o);
+
+  powers.forEach(p=>{
+    const card=element("div");
+
+    card.style.padding="12px";
+    card.style.marginBottom="10px";
+    card.style.border="1px solid #302943";
+    card.style.borderRadius="10px";
+
+    card.append(
+      element("h3",p.name),
+      element("p",p.description||""),
+      element("p","Raridade: "+p.rarity),
+      element("p","Intensidade: "+p.level),
+      element("p",p.effects.join(", ")),
+      element("p",p.active===false?
+        "Inativo":"Ativo")
+    );
+
+    card.append(
+      lifeButton(
+        p.active===false?"Ativar":"Desativar",
+        ()=>{
+          p.active=p.active===false;
+
+          setProperty(
+            o,"Poderes personalizados",
+            JSON.stringify(powers)
+          );
+
+          save();
+          render();
+        }
+      ),
+
+      lifeButton("Remover poder",()=>{
+        if(!confirm("Remover "+p.name+"?")){
+          return;
+        }
+
+        setProperty(
+          o,"Poderes personalizados",
+          JSON.stringify(
+            powers.filter(item=>item.id!==p.id)
+          )
+        );
+
+        memory(o,"Perdeu o poder "+p.name+".");
+
+        save();
+        render();
+      })
+    );
+
+    powersPanel.append(card);
+  });
+
+  powersPanel.append(
+    lifeButton("Forjar novo poder",()=>{
+      showPage("forge");
+      customTarget.value=o.id;
+      powerForge.scrollIntoView();
+    })
+  );
+}
+
+const previousPowersRender=renderWorld;
+
+renderWorld=function(){
+  previousPowersRender();
+  renderPowers();
+};
+
+// FIM DO BLOCO PODERES 4
+  const previousCustomPowers=customPowers;
+
+customPowers=function(o){
+  return previousCustomPowers(o)
+    .filter(p=>
+      p&&
+      typeof p.id==="string"&&
+      typeof p.name==="string"&&
+      Array.isArray(p.effects)
+    )
+    .map(p=>({
+      ...p,
+      level:clamp(Number(p.level)||50,1,100),
+      effects:p.effects.filter(effect=>
+        powerCatalog.includes(effect)
+      )
+    }));
+};
+
+const finalPowerRender=renderWorld;
+
+renderWorld=function(){
+  const focused=document.activeElement;
+
+  if(socialPanel.contains(focused)&&
+     ["INPUT","SELECT","TEXTAREA"]
+       .includes(focused.tagName)){
+    return;
+  }
+
+  finalPowerRender();
+};
+
+document.title="GENESIS v0.6";
+
+if(footer){
+  footer.textContent=
+    "GENESIS v0.6 — A Forja de Poderes";
+}
+
+versionPanel.replaceChildren(
+  element("h2","GENESIS v0.6"),
+  element("p","A Forja de Poderes"),
+  element("p","Motor biológico ativo"),
+  element("p","Motor social ativo"),
+  element("p","Combate autônomo"),
+  element("p","Dez poderes funcionais"),
+  element("p","Poderes personalizados"),
+  element("p","Intensidade e raridade"),
+  element("p","Distribuição aleatória"),
+  element("p","Gênese em Massa"),
+  element("p","Transferência em Massa")
+);
+
+state.objects.forEach(o=>{
+  initializeLife(o);
+  initializeSocial(o);
+});
+
+updatePowerTargets();
+updateTransferPlaces();
+
+render();
+save();
+
+// FIM DO BLOCO PODERES 5
 
 })();
 </script>
