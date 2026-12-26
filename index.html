@@ -3354,6 +3354,778 @@ render();
 save();
 
 // FIM DO BLOCO REFINAMENTO 3
+  // GENESIS v0.7 - CIVILIZACOES
+
+const SOCIETY_STEP=30;
+const MAX_SOCIETIES=100;
+
+function isSociety(o){
+  return !!o&&o.type==="Civilização";
+}
+
+function societies(){
+  return state.objects.filter(isSociety);
+}
+
+function societyOf(o){
+  const id=getProperty(o,"Sociedade","");
+
+  const society=find(id);
+
+  return isSociety(society)?society:null;
+}
+
+function societyMembers(society){
+  return state.objects.filter(o=>
+    o.type==="Entidade"&&
+    getProperty(o,"Sociedade","")===society.id
+  );
+}
+
+function livingMembers(society){
+  return societyMembers(society).filter(isAlive);
+}
+
+function initializeSociety(society){
+  if(!isSociety(society))return;
+
+  const defaults={
+    "Líder":"",
+    "Governo":"Liderança central",
+    "Estabilidade":"50",
+    "Desenvolvimento":"0",
+    "Conhecimento coletivo":"0",
+    "Influência":"0",
+    "Doutrina":"Indefinida",
+    "História coletiva":""
+  };
+
+  Object.entries(defaults).forEach(
+    ([key,value])=>{
+      if(getProperty(society,key,"")===""){
+        setProperty(society,key,value);
+      }
+    }
+  );
+}
+
+function societyHistory(society,message){
+  const previous=getProperty(
+    society,"História coletiva",""
+  );
+
+  const entries=previous?
+    previous.split("\n").filter(Boolean):[];
+
+  entries.unshift(
+    "["+formatTime(state.time)+"] "+message
+  );
+
+  setProperty(
+    society,"História coletiva",
+    entries.slice(0,100).join("\n")
+  );
+}
+
+function societyLeader(society){
+  const leader=find(
+    getProperty(society,"Líder","")
+  );
+
+  if(!leader||!isAlive(leader))return null;
+
+  return societyOf(leader)===society?
+    leader:null;
+}
+
+function assignSociety(o,society){
+  if(!isAlive(o))return false;
+
+  if(society&&!isSociety(society)){
+    return false;
+  }
+
+  const previous=societyOf(o);
+
+  if(previous===society)return true;
+
+  if(previous){
+    societyHistory(previous,
+      o.name+" deixou a sociedade."
+    );
+
+    if(getProperty(previous,"Líder")===o.id){
+      setProperty(previous,"Líder","");
+    }
+  }
+
+  setProperty(
+    o,"Sociedade",society?society.id:""
+  );
+
+  setProperty(
+    o,"Cargo social",society?"Membro":"Nenhum"
+  );
+
+  setProperty(
+    o,"Lealdade coletiva",society?50:0
+  );
+
+  if(society){
+    societyHistory(society,
+      o.name+" ingressou na sociedade."
+    );
+
+    memory(o,"Ingressou em "+society.name+".");
+  }else{
+    memory(o,"Deixou sua sociedade.");
+  }
+
+  return true;
+}
+
+function appointLeader(society,o){
+  if(!isSociety(society)||
+     !o||!isAlive(o)||
+     societyOf(o)!==society){
+    return false;
+  }
+
+  societyMembers(society).forEach(member=>{
+    if(getProperty(member,"Cargo social")==="Líder"){
+      setProperty(member,"Cargo social","Membro");
+    }
+  });
+
+  setProperty(society,"Líder",o.id);
+  setProperty(o,"Cargo social","Líder");
+
+  societyHistory(society,
+    o.name+" assumiu a liderança."
+  );
+
+  memory(o,"Tornou-se líder de "+society.name+".");
+
+  log(o.name+" assumiu a liderança de "+
+    society.name+".");
+
+  return true;
+}
+
+// FIM DO BLOCO CIVILIZACOES 1
+  function leadershipScore(o){
+  return (
+    numberProperty(o,"Inteligência",100)*0.35+
+    numberProperty(o,"Reputação",50)*0.35+
+    numberProperty(o,"Sociabilidade",50)*0.20+
+    numberProperty(o,"Lealdade coletiva",50)*0.10
+  );
+}
+
+function createSociety(name,parent,founder){
+  const society={
+    id:crypto.randomUUID(),
+    name:String(name).trim(),
+    type:"Civilização",
+    description:"Sociedade organizada.",
+    parent:parent||null,
+    color:"#d4af37",
+    x:Math.random(),
+    y:Math.random(),
+    created:state.time,
+    properties:[]
+  };
+
+  initializeSociety(society);
+  state.objects.push(society);
+
+  societyHistory(society,
+    "Fundação da civilização."
+  );
+
+  if(founder&&isAlive(founder)){
+    assignSociety(founder,society);
+    appointLeader(society,founder);
+  }
+
+  log("Civilização fundada: "+society.name);
+
+  return society;
+}
+
+function autonomousFounding(){
+  if(societies().length>=MAX_SOCIETIES)return;
+
+  const candidates=state.objects.filter(o=>
+    isAlive(o)&&
+    canInteract(o)&&
+    !societyOf(o)&&
+    leadershipScore(o)>=60
+  );
+
+  for(const founder of candidates){
+    if(societyOf(founder))continue;
+
+    const allies=nearbyEntities(founder).filter(o=>
+      canInteract(o)&&
+      !societyOf(o)&&
+      relationScore(founder,o.id)>=25&&
+      relationScore(o,founder.id)>=20
+    );
+
+    if(allies.length<2)continue;
+
+    if(Math.random()>0.15)continue;
+
+    const name="Sociedade de "+founder.name;
+
+    const society=createSociety(
+      name,founder.parent,founder
+    );
+
+    allies.slice(0,5).forEach(o=>{
+      assignSociety(o,society);
+    });
+
+    return;
+  }
+}
+
+function autonomousRecruitment(society){
+  const leader=societyLeader(society);
+
+  if(!leader||!canInteract(leader))return;
+
+  const candidates=nearbyEntities(leader).filter(o=>
+    canInteract(o)&&
+    !societyOf(o)&&
+    relationScore(o,leader.id)>=20
+  );
+
+  if(candidates.length&&Math.random()<0.30){
+    assignSociety(pick(candidates),society);
+  }
+}
+
+function leadershipSuccession(society){
+  if(societyLeader(society))return;
+
+  const members=livingMembers(society)
+    .filter(canInteract);
+
+  if(!members.length)return;
+
+  members.sort((a,b)=>
+    leadershipScore(b)-leadershipScore(a)
+  );
+
+  appointLeader(society,members[0]);
+}
+
+function evolveSociety(society){
+  initializeSociety(society);
+  leadershipSuccession(society);
+
+  const members=livingMembers(society);
+
+  if(!members.length)return;
+
+  autonomousRecruitment(society);
+
+  const averageIntelligence=members.reduce(
+    (total,o)=>total+
+    numberProperty(o,"Inteligência",100),0
+  )/members.length;
+
+  const averageLoyalty=members.reduce(
+    (total,o)=>total+
+    numberProperty(o,"Lealdade coletiva",50),0
+  )/members.length;
+
+  const development=numberProperty(
+    society,"Desenvolvimento",0
+  );
+
+  setProperty(society,"Desenvolvimento",
+    (development+
+    averageIntelligence*0.001).toFixed(2)
+  );
+
+  const stability=numberProperty(
+    society,"Estabilidade",50
+  );
+
+  setProperty(society,"Estabilidade",
+    clamp(stability+
+    (averageLoyalty-50)*0.02).toFixed(2)
+  );
+
+  setProperty(society,"Influência",
+    (members.length*
+    (1+development/100)).toFixed(2)
+  );
+}
+
+// FIM DO BLOCO CIVILIZACOES 2
+  function updateCollectiveLoyalty(society){
+  const leader=societyLeader(society);
+
+  if(!leader)return;
+
+  const stability=numberProperty(
+    society,"Estabilidade",50
+  );
+
+  livingMembers(society).forEach(o=>{
+    if(!canInteract(o))return;
+
+    const loyalty=numberProperty(
+      o,"Lealdade coletiva",50
+    );
+
+    const affinity=o===leader?
+      100:relationScore(o,leader.id);
+
+    const mood=numberProperty(o,"Humor",50);
+
+    const change=
+      affinity*0.025+
+      (stability-50)*0.025+
+      (mood-50)*0.015;
+
+    const next=clamp(loyalty+change);
+
+    setProperty(
+      o,"Lealdade coletiva",next.toFixed(2)
+    );
+
+    if(o!==leader&&next<=15){
+      if(Math.random()<0.20){
+        assignSociety(o,null);
+
+        log(o.name+" abandonou "+
+          society.name+".");
+      }
+    }
+  });
+}
+
+function leadershipDispute(society){
+  const leader=societyLeader(society);
+
+  if(!leader)return;
+
+  const members=livingMembers(society);
+
+  if(members.length<3)return;
+
+  const challengers=members.filter(o=>
+    o!==leader&&
+    canInteract(o)&&
+    numberProperty(o,"Lealdade coletiva",50)<35&&
+    leadershipScore(o)>leadershipScore(leader)+10
+  );
+
+  if(!challengers.length)return;
+
+  if(Math.random()>0.10)return;
+
+  challengers.sort((a,b)=>
+    leadershipScore(b)-leadershipScore(a)
+  );
+
+  const challenger=challengers[0];
+
+  const supporters=members.filter(o=>
+    o!==leader&&
+    (
+      o===challenger||
+      relationScore(o,challenger.id)>
+      relationScore(o,leader.id)
+    )
+  );
+
+  if(supporters.length>members.length/2){
+
+    societyHistory(society,
+      challenger.name+
+      " conquistou o apoio da maioria."
+    );
+
+    appointLeader(society,challenger);
+
+    setProperty(society,"Estabilidade",
+      clamp(numberProperty(
+        society,"Estabilidade",50
+      )-10)
+    );
+
+    log("Mudança de liderança em "+
+      society.name+".");
+
+  }else{
+
+    societyHistory(society,
+      challenger.name+
+      " tentou assumir a liderança, sem sucesso."
+    );
+
+    memory(challenger,
+      "Fracassou na disputa pela liderança."
+    );
+  }
+}
+
+function societyCycle(){
+  state.objects.forEach(o=>{
+    if(o.type!=="Entidade")return;
+
+    if(getProperty(o,"Sociedade","")&&
+       !societyOf(o)){
+
+      setProperty(o,"Sociedade","");
+      setProperty(o,"Cargo social","Nenhum");
+      setProperty(o,"Lealdade coletiva",0);
+    }
+  });
+
+  autonomousFounding();
+
+  societies().forEach(society=>{
+    evolveSociety(society);
+    updateCollectiveLoyalty(society);
+    leadershipDispute(society);
+  });
+}
+
+// FIM DO BLOCO CIVILIZACOES 3
+  const societyPanel=element(
+  "div",undefined,"panel"
+);
+
+societyPanel.id="societyPanel";
+powersPanel.after(societyPanel);
+
+function renderSociety(){
+  societyPanel.replaceChildren();
+
+  const o=find(state.location);
+
+  societyPanel.hidden=!o||(
+    o.type!=="Entidade"&&!isSociety(o)
+  );
+
+  if(societyPanel.hidden)return;
+
+  societyPanel.append(
+    element("h2","Organização social")
+  );
+
+  if(o.type==="Entidade"){
+
+    const society=societyOf(o);
+
+    societyPanel.append(
+      element("p","Sociedade: "+
+        (society?society.name:"Independente")
+      ),
+      element("p","Cargo: "+
+        getProperty(o,"Cargo social","Nenhum")
+      ),
+      element("p","Lealdade: "+
+        getProperty(o,"Lealdade coletiva","0")
+      )
+    );
+
+    const selector=element("select");
+
+    addOption(selector,"","Independente");
+
+    societies().forEach(s=>{
+      addOption(selector,s.id,s.name);
+    });
+
+    selector.value=society?society.id:"";
+
+    societyPanel.append(selector);
+
+    societyPanel.append(
+      lifeButton("Definir sociedade",()=>{
+        const target=find(selector.value);
+
+        if(assignSociety(o,target||null)){
+          save();
+          render();
+        }
+      })
+    );
+
+    if(society){
+      societyPanel.append(
+        lifeButton("Nomear como líder",()=>{
+          appointLeader(society,o);
+          save();
+          render();
+        }),
+        lifeButton("Acessar sociedade",()=>{
+          enter(society.id);
+        })
+      );
+    }
+
+    if(!society){
+      societyPanel.append(
+        lifeButton("Fundar civilização",()=>{
+          const name=prompt(
+            "Nome da civilização:",
+            "Sociedade de "+o.name
+          );
+
+          if(!name||!name.trim())return;
+
+          if(!isAlive(o)){
+            alert("A entidade precisa estar viva.");
+            return;
+          }
+
+          const created=createSociety(
+            name.trim(),o.parent,o
+          );
+
+          save();
+          enter(created.id);
+        })
+      );
+    }
+
+    return;
+  }
+
+  initializeSociety(o);
+
+  const leader=societyLeader(o);
+  const members=societyMembers(o);
+
+  societyPanel.append(
+    element("p","Líder: "+
+      (leader?leader.name:"Sem liderança")
+    ),
+    element("p","População: "+members.length),
+    element("p","Membros vivos: "+
+      livingMembers(o).length
+    ),
+    element("p","Estabilidade: "+
+      getProperty(o,"Estabilidade","50")
+    ),
+    element("p","Desenvolvimento: "+
+      getProperty(o,"Desenvolvimento","0")
+    ),
+    element("p","Influência: "+
+      getProperty(o,"Influência","0")
+    ),
+    element("h3","Membros da sociedade")
+  );
+
+  members.forEach(member=>{
+    const line=element("div");
+
+    line.append(
+      element("p",member.name+" — "+
+        getProperty(member,"Cargo social","Membro")
+      ),
+      lifeButton("Acessar",()=>{
+        enter(member.id);
+      })
+    );
+
+    societyPanel.append(line);
+  });
+
+  societyPanel.append(
+    element("h3","História coletiva")
+  );
+
+  const history=getProperty(
+    o,"História coletiva",""
+  );
+
+  history.split("\n").filter(Boolean)
+    .forEach(entry=>{
+      societyPanel.append(element("p",entry));
+    });
+
+  societyPanel.append(
+    lifeButton("Dissolver sociedade",()=>{
+      if(!confirm(
+        "Dissolver "+o.name+"?"
+      ))return;
+
+      societyMembers(o).forEach(member=>{
+        if(isAlive(member)){
+          assignSociety(member,null);
+        }else{
+          setProperty(member,"Sociedade","");
+          setProperty(member,"Cargo social","Nenhum");
+          setProperty(member,"Lealdade coletiva",0);
+        }
+      });
+
+      state.objects.forEach(child=>{
+        if(child.parent===o.id){
+          child.parent=o.parent;
+        }
+      });
+
+      state.objects=state.objects.filter(
+        item=>item.id!==o.id
+      );
+
+      log("Civilização dissolvida: "+o.name);
+
+      state.location=o.parent;
+      save();
+      render();
+    })
+  );
+}
+
+const renderBeforeSociety=renderWorld;
+
+renderWorld=function(){
+  const focused=document.activeElement;
+
+  if(societyPanel.contains(focused)&&
+     ["INPUT","SELECT","TEXTAREA"]
+       .includes(focused.tagName)){
+    return;
+  }
+
+  renderBeforeSociety();
+  renderSociety();
+};
+
+// FIM DO BLOCO CIVILIZACOES 4
+  const refineBeforeSociety=refineProperties;
+
+refineProperties=function(){
+  refineBeforeSociety();
+
+  const panel=$("locationProperties");
+
+  if(!panel)return;
+
+  const excluded=new Set([
+    "sociedade",
+    "lider",
+    "historia coletiva",
+    "cargo social",
+    "lealdade coletiva"
+  ]);
+
+  Array.from(panel.children).forEach(line=>{
+    const label=line.querySelector("strong");
+
+    if(!label)return;
+
+    const key=canonical(
+      label.textContent.replace(/:\s*$/,"")
+    );
+
+    if(excluded.has(key)){
+      line.remove();
+    }
+  });
+};
+
+refinementStyle.textContent+=`
+  #societyPanel {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+    overflow-wrap:anywhere;
+  }
+
+  #societyPanel button {
+    margin:4px 4px 4px 0;
+    min-height:40px;
+    white-space:normal;
+  }
+
+  #societyPanel select {
+    max-width:100%;
+    box-sizing:border-box;
+  }
+`;
+
+let societyPreviousTime=state.time;
+let societyAccumulated=0;
+
+document.addEventListener(
+  "visibilitychange",()=>{
+    societyPreviousTime=state.time;
+    societyAccumulated=0;
+  }
+);
+
+setInterval(()=>{
+  const delta=state.time-societyPreviousTime;
+
+  societyPreviousTime=state.time;
+
+  if(document.hidden||state.paused||
+     delta<0||delta>2){
+
+    societyAccumulated=0;
+    return;
+  }
+
+  societyAccumulated+=delta;
+
+  if(societyAccumulated<SOCIETY_STEP)return;
+
+  societyAccumulated-=SOCIETY_STEP;
+
+  societyCycle();
+
+  save();
+
+  if(!$("world").classList.contains("hidden")){
+    renderWorld();
+  }
+
+},500);
+
+societies().forEach(initializeSociety);
+
+document.title="GENESIS v0.7.0";
+
+if(footer){
+  footer.textContent=
+    "GENESIS v0.7.0 — Civilizações";
+}
+
+versionPanel.replaceChildren(
+  element("h2","GENESIS v0.7.0"),
+  element("p","O Surgimento das Civilizações"),
+  element("p","Motor biológico"),
+  element("p","Motor social"),
+  element("p","Combate autônomo"),
+  element("p","Forja de Poderes"),
+  element("p","Gênese em Massa"),
+  element("p","Transferência em Massa"),
+  element("p","Formação autônoma de sociedades"),
+  element("p","Recrutamento de membros"),
+  element("p","Liderança e sucessão"),
+  element("p","Lealdade coletiva"),
+  element("p","Disputas pelo poder"),
+  element("p","Desenvolvimento coletivo"),
+  element("p","História das civilizações")
+);
+
+render();
+save();
+
+// FIM DO BLOCO CIVILIZACOES 5
 
 })();
 </script>
