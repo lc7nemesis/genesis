@@ -1554,6 +1554,780 @@ render();
 save();
 
 // FIM DO BLOCO 5
+  // GENESIS v0.5 - MOTOR SOCIAL
+
+const SOCIAL_STEP=15;
+const SOCIAL_RANGE=0.25;
+const MAX_RELATIONS=50;
+
+function initializeSocial(o){
+  if(o.type!=="Entidade")return;
+
+  const defaults={
+    "Emoção":"Neutro",
+    "Humor":"50",
+    "Reputação":"50",
+    "Sociabilidade":"50",
+    "Relacionamentos":"{}",
+    "Memórias sociais":""
+  };
+
+  Object.entries(defaults).forEach(
+    ([key,value])=>{
+      if(getProperty(o,key,"")===""){
+        setProperty(o,key,value);
+      }
+    }
+  );
+}
+
+function getRelations(o){
+  try{
+    const data=JSON.parse(
+      getProperty(o,"Relacionamentos","{}")
+    );
+
+    if(data&&typeof data==="object"&&
+       !Array.isArray(data)){
+      return data;
+    }
+
+    return {};
+  }catch(error){
+    return {};
+  }
+}
+
+function relationScore(o,target){
+  const relations=getRelations(o);
+  const value=Number(relations[target.id]);
+
+  return Number.isFinite(value)?
+    clamp(value,-100,100):0;
+}
+
+function changeRelation(o,target,amount){
+  const relations=getRelations(o);
+
+  relations[target.id]=clamp(
+    relationScore(o,target)+amount,
+    -100,100
+  );
+
+  const entries=Object.entries(relations)
+    .filter(([id])=>find(id))
+    .sort((a,b)=>
+      Math.abs(b[1])-Math.abs(a[1])
+    )
+    .slice(0,MAX_RELATIONS);
+
+  setProperty(o,"Relacionamentos",
+    JSON.stringify(Object.fromEntries(entries))
+  );
+}
+
+function relationLabel(score){
+  if(score>=80)return "Lealdade";
+  if(score>=50)return "Amizade";
+  if(score>=20)return "Simpatia";
+  if(score<=-80)return "Ódio";
+  if(score<=-50)return "Inimizade";
+  if(score<=-20)return "Rivalidade";
+
+  return "Neutralidade";
+}
+
+function socialMemory(o,message){
+  const previous=getProperty(
+    o,"Memórias sociais",""
+  );
+
+  const entries=previous?
+    previous.split("\n").filter(Boolean):[];
+
+  entries.unshift(
+    "["+formatTime(state.time)+"] "+message
+  );
+
+  setProperty(o,"Memórias sociais",
+    entries.slice(0,30).join("\n")
+  );
+}
+
+function changeMood(o,amount){
+  const mood=clamp(
+    numberProperty(o,"Humor",50)+amount
+  );
+
+  setProperty(o,"Humor",mood.toFixed(1));
+
+  let emotion="Neutro";
+
+  if(mood>=85)emotion="Feliz";
+  else if(mood>=65)emotion="Satisfeito";
+  else if(mood<=15)emotion="Furioso";
+  else if(mood<=35)emotion="Abatido";
+
+  setProperty(o,"Emoção",emotion);
+}
+
+function isAlive(o){
+  return o.type==="Entidade"&&
+    canonical(
+      getProperty(o,"Estado vital","Vivo")
+    )!=="morto";
+}
+
+function socialDistance(a,b){
+  return Math.hypot(
+    a.x-b.x,
+    a.y-b.y
+  );
+}
+
+function nearbyEntities(o){
+  return state.objects.filter(other=>
+    other.id!==o.id&&
+    other.parent===o.parent&&
+    isAlive(other)&&
+    socialDistance(o,other)<=SOCIAL_RANGE
+  );
+}
+
+// FIM DO BLOCO SOCIAL 1
+  function canInteract(o){
+  const autonomy=canonical(
+    getProperty(o,"Autonomia","Total")
+  );
+
+  return isAlive(o)&&
+    !["nenhuma","inativa","nao","0"].includes(autonomy);
+}
+
+function socialEvent(a,b,message){
+  socialMemory(a,message);
+  socialMemory(b,message);
+}
+
+function changeReputation(o,amount){
+  const reputation=clamp(
+    numberProperty(o,"Reputação",50)+amount
+  );
+
+  setProperty(o,"Reputação",reputation.toFixed(1));
+}
+
+function communicate(a,b){
+  changeRelation(a,b,random(1,5));
+  changeRelation(b,a,random(1,5));
+
+  changeMood(a,2);
+  changeMood(b,2);
+
+  socialEvent(a,b,
+    a.name+" conversou com "+b.name+"."
+  );
+}
+
+function cooperate(a,b){
+  changeRelation(a,b,random(3,8));
+  changeRelation(b,a,random(4,10));
+
+  changeMood(a,4);
+  changeMood(b,5);
+
+  changeReputation(a,1);
+
+  socialEvent(a,b,
+    a.name+" cooperou com "+b.name+"."
+  );
+}
+
+function disagreement(a,b){
+  changeRelation(a,b,-random(3,8));
+  changeRelation(b,a,-random(3,8));
+
+  changeMood(a,-4);
+  changeMood(b,-5);
+
+  socialEvent(a,b,
+    a.name+" discutiu com "+b.name+"."
+  );
+}
+
+function receiveDamage(o,damage){
+  let health=clamp(
+    numberProperty(o,"Saúde",100)-damage
+  );
+
+  if(hasPower(o,"imortalidade")){
+    health=Math.max(1,health);
+  }
+
+  setProperty(o,"Saúde",health.toFixed(2));
+
+  if(health<=0){
+    setProperty(o,"Estado vital","Morto");
+    activity(o,"Sem atividade");
+
+    socialMemory(o,"Morreu em combate.");
+    log(o.name+" morreu em combate.");
+  }
+}
+
+function fight(a,b){
+  const strength=clamp(
+    numberProperty(a,"Força",50),
+    0,200
+  );
+
+  const damage=clamp(
+    random(2,8)*(strength/50),
+    0,30
+  );
+
+  receiveDamage(b,damage);
+
+  changeRelation(a,b,-10);
+  changeRelation(b,a,-15);
+
+  changeMood(a,-3);
+  changeMood(b,-10);
+
+  changeReputation(a,-2);
+
+  socialEvent(a,b,
+    a.name+" atacou "+b.name+
+    " causando "+damage.toFixed(1)+
+    " de dano."
+  );
+
+  if(canInteract(b)&&Math.random()<0.5){
+    const counter=random(2,8);
+
+    receiveDamage(a,counter);
+
+    socialEvent(a,b,
+      b.name+" contra-atacou "+a.name+"."
+    );
+  }
+}
+
+function socialInteraction(a,b){
+  if(!canInteract(a)||!canInteract(b))return;
+
+  initializeSocial(a);
+  initializeSocial(b);
+
+  const affinity=relationScore(a,b);
+
+  const personality=canonical(
+    getProperty(a,"Personalidade","")
+  );
+
+  const aggressive=
+    personality.includes("agressivo")||
+    personality.includes("hostil")||
+    personality.includes("violento");
+
+  const peaceful=
+    personality.includes("pacifico");
+
+  const mood=numberProperty(a,"Humor",50);
+  const roll=Math.random();
+
+  if(!peaceful&&
+     (affinity<=-50||aggressive)&&
+     roll<0.20){
+
+    fight(a,b);
+
+  }else if(roll<0.12||
+           (mood<30&&roll<0.40)){
+
+    disagreement(a,b);
+
+  }else if(affinity>=20&&roll<0.50){
+
+    cooperate(a,b);
+
+  }else{
+
+    communicate(a,b);
+  }
+}
+
+// FIM DO BLOCO SOCIAL 2
+  const socialPanel=element("div",undefined,"panel");
+socialPanel.id="socialPanel";
+
+lifePanel.after(socialPanel);
+
+function renderSocial(){
+  const o=find(state.location);
+
+  socialPanel.replaceChildren();
+  socialPanel.hidden=!o||o.type!=="Entidade";
+
+  if(socialPanel.hidden)return;
+
+  initializeSocial(o);
+
+  socialPanel.append(
+    element("h2","Consciência social"),
+    element("p","Emoção: "+
+      getProperty(o,"Emoção")),
+    element("p","Humor: "+
+      numberProperty(o,"Humor",50).toFixed(1)+"%"),
+    element("p","Reputação: "+
+      numberProperty(o,"Reputação",50).toFixed(1)+"%"),
+    element("h3","Relacionamentos")
+  );
+
+  const relations=Object.entries(
+    getRelations(o)
+  ).filter(([id])=>find(id));
+
+  relations.sort((a,b)=>b[1]-a[1]);
+
+  if(!relations.length){
+    socialPanel.append(
+      element("p","Nenhum relacionamento registrado.")
+    );
+  }
+
+  relations.forEach(([id,value])=>{
+    const target=find(id);
+    const score=clamp(Number(value)||0,-100,100);
+
+    const card=element("div");
+
+    card.style.padding="12px";
+    card.style.marginBottom="8px";
+    card.style.border="1px solid #302943";
+    card.style.borderRadius="10px";
+
+    card.append(
+      element("strong",target.name),
+      element("p",
+        relationLabel(score)+" ("+
+        score.toFixed(0)+")"
+      )
+    );
+
+    const track=element("div");
+
+    track.style.height="7px";
+    track.style.background="#29253e";
+    track.style.borderRadius="8px";
+    track.style.position="relative";
+
+    const bar=element("div");
+
+    bar.style.position="absolute";
+    bar.style.height="100%";
+    bar.style.width=Math.abs(score)/2+"%";
+    bar.style.left=(score<0?
+      50+score/2:50)+"%";
+
+    bar.style.background=score<0?
+      "#ef4444":"#4ade80";
+
+    track.append(bar);
+    card.append(track);
+
+    card.append(
+      lifeButton("Acessar",()=>{
+        enter(target.id);
+      })
+    );
+
+    socialPanel.append(card);
+  });
+
+  socialPanel.append(
+    element("h3","Intervenção do Criador")
+  );
+
+  const targets=state.objects.filter(other=>
+    other.type==="Entidade"&&other.id!==o.id
+  );
+
+  if(targets.length){
+    const select=element("select");
+
+    targets.forEach(target=>{
+      addOption(
+        select,target.id,target.name
+      );
+    });
+
+    const affinity=element("input");
+
+    affinity.type="number";
+    affinity.min="-100";
+    affinity.max="100";
+    affinity.value="50";
+
+    socialPanel.append(
+      element("label","Outra entidade"),
+      select,
+      element("label","Afinidade desejada (-100 a 100)"),
+      affinity
+    );
+
+    socialPanel.append(
+      lifeButton("Definir afinidade",()=>{
+        const target=find(select.value);
+        const value=Number(affinity.value);
+
+        if(!target||
+           affinity.value.trim()===""||
+           !Number.isFinite(value)||
+           value< -100||value>100){
+
+          alert("Informe uma afinidade válida.");
+          return;
+        }
+
+        changeRelation(o,target,
+          value-relationScore(o,target)
+        );
+
+        socialMemory(o,
+          "O Criador modificou sua afinidade com "+
+          target.name+"."
+        );
+
+        save();
+        render();
+      })
+    );
+  }
+
+  socialPanel.append(
+    element("h3","Memórias sociais")
+  );
+
+  const memories=element("p",
+    getProperty(o,"Memórias sociais")||
+    "Nenhuma experiência social registrada."
+  );
+
+  memories.style.whiteSpace="pre-wrap";
+
+  socialPanel.append(memories);
+}
+
+const previousSocialRender=renderWorld;
+
+renderWorld=function(){
+  previousSocialRender();
+  renderSocial();
+};
+
+// FIM DO BLOCO SOCIAL 3
+  const transferPanel=element("div",undefined,"panel");
+
+transferPanel.append(
+  element("h2","Transferência em Massa"),
+  element("p","Transfira múltiplas existências.")
+);
+
+const transferOrigin=element("select");
+const transferDestination=element("select");
+const transferType=element("select");
+
+addOption(transferType,"all","Todos os tipos");
+
+types.forEach(type=>{
+  addOption(transferType,type,type);
+});
+
+transferType.value="Entidade";
+
+transferPanel.append(
+  element("label","Local de origem"),
+  transferOrigin,
+  element("label","Local de destino"),
+  transferDestination,
+  element("label","Natureza das existências"),
+  transferType
+);
+
+const transferInfo=element("p");
+
+function transferCandidates(){
+  const origin=transferOrigin.value||null;
+  const type=transferType.value;
+
+  return state.objects.filter(o=>
+    o.parent===origin&&
+    (type==="all"||o.type===type)
+  );
+}
+
+function updateTransferInfo(){
+  transferInfo.textContent=
+    transferCandidates().length+
+    " existências disponíveis.";
+}
+
+function updateTransferPlaces(){
+  const origin=transferOrigin.value;
+  const destination=transferDestination.value;
+
+  transferOrigin.replaceChildren();
+  transferDestination.replaceChildren();
+
+  addOption(transferOrigin,"","GENESIS");
+  addOption(transferDestination,"","GENESIS");
+
+  state.objects.forEach(o=>{
+    addOption(
+      transferOrigin,o.id,fullPath(o.id)
+    );
+
+    addOption(
+      transferDestination,o.id,fullPath(o.id)
+    );
+  });
+
+  transferOrigin.value=
+    find(origin)?origin:"";
+
+  transferDestination.value=
+    find(destination)?destination:"";
+
+  updateTransferInfo();
+}
+
+function validTransfer(o,destination){
+  const visited=new Set();
+  let current=destination;
+
+  while(current){
+    if(current===o.id||
+       visited.has(current)){
+      return false;
+    }
+
+    visited.add(current);
+
+    const parent=find(current);
+
+    if(!parent)return false;
+
+    current=parent.parent;
+  }
+
+  return true;
+}
+
+function transferMass(){
+  const origin=transferOrigin.value||null;
+  const destination=
+    transferDestination.value||null;
+
+  if(origin===destination){
+    alert("Origem e destino são iguais.");
+    return;
+  }
+
+  const candidates=transferCandidates();
+
+  if(!candidates.length){
+    alert("Nenhuma existência disponível.");
+    return;
+  }
+
+  if(candidates.some(o=>
+    !validTransfer(o,destination)
+  )){
+    alert("Transferência inválida: risco de ciclo.");
+    return;
+  }
+
+  if(!confirm(
+    "Transferir "+candidates.length+
+    " existências para "+
+    fullPath(destination)+"?"
+  )){
+    return;
+  }
+
+  candidates.forEach(o=>{
+    o.parent=destination;
+    o.x=Math.random();
+    o.y=Math.random();
+
+    if(o.type==="Entidade"){
+      memory(o,
+        "Transferido pelo Criador para "+
+        fullPath(destination)+"."
+      );
+    }
+  });
+
+  log(candidates.length+
+    " existências transferidas.");
+
+  save();
+  render();
+  updateBatchParents();
+  updateTransferPlaces();
+
+  alert(candidates.length+
+    " existências transferidas.");
+}
+
+transferOrigin.onchange=updateTransferInfo;
+transferType.onchange=updateTransferInfo;
+
+transferPanel.append(
+  transferInfo,
+  lifeButton(
+    "Transferir existências",
+    transferMass
+  )
+);
+
+$("authority").append(transferPanel);
+
+const previousTransferPage=showPage;
+
+showPage=function(page){
+  previousTransferPage(page);
+
+  if(page==="authority"){
+    updateTransferPlaces();
+  }
+};
+
+document.querySelectorAll("nav button[data-page]")
+.forEach(button=>{
+  button.onclick=()=>{
+    showPage(button.dataset.page);
+  };
+});
+
+// FIM DO BLOCO SOCIAL 4
+  function socialCycle(){
+  const inhabitants=state.objects.filter(isAlive);
+
+  const shuffled=inhabitants.slice();
+
+  for(let i=shuffled.length-1;i>0;i--){
+    const j=random(0,i);
+
+    [shuffled[i],shuffled[j]]=
+      [shuffled[j],shuffled[i]];
+  }
+
+  const interacted=new Set();
+
+  shuffled.forEach(o=>{
+    initializeSocial(o);
+
+    if(!canInteract(o)||
+       interacted.has(o.id)){
+      return;
+    }
+
+    const sociability=clamp(
+      numberProperty(o,"Sociabilidade",50)
+    );
+
+    if(Math.random()>sociability/100){
+      return;
+    }
+
+    const candidates=nearbyEntities(o)
+      .filter(other=>
+        canInteract(other)&&
+        !interacted.has(other.id)
+      );
+
+    if(!candidates.length)return;
+
+    const target=pick(candidates);
+
+    socialInteraction(o,target);
+
+    interacted.add(o.id);
+    interacted.add(target.id);
+  });
+}
+
+state.objects.forEach(initializeSocial);
+
+let previousSocialTime=state.time;
+let socialAccumulated=0;
+
+document.addEventListener(
+  "visibilitychange",()=>{
+    previousSocialTime=state.time;
+    socialAccumulated=0;
+  }
+);
+
+setInterval(()=>{
+  const now=state.time;
+  const delta=now-previousSocialTime;
+
+  previousSocialTime=now;
+
+  if(document.hidden||
+     state.paused||
+     delta<0||
+     delta>2){
+
+    socialAccumulated=0;
+    return;
+  }
+
+  socialAccumulated+=delta;
+
+  if(socialAccumulated<SOCIAL_STEP){
+    return;
+  }
+
+  socialAccumulated=0;
+
+  socialCycle();
+  save();
+
+  if(!$("world").classList.contains("hidden")){
+    renderWorld();
+  }
+
+},500);
+
+document.title="GENESIS v0.5";
+
+if(footer){
+  footer.textContent=
+    "GENESIS v0.5 — O Despertar da Sociedade";
+}
+
+versionPanel.replaceChildren(
+  element("h2","GENESIS v0.5"),
+  element("p","O Despertar da Sociedade"),
+  element("p","Motor biológico ativo"),
+  element("p","Motor social ativo"),
+  element("p","Relacionamentos individuais"),
+  element("p","Emoções e reputação"),
+  element("p","Comunicação e cooperação"),
+  element("p","Conflitos e combate"),
+  element("p","Gênese em Massa"),
+  element("p","Transferência em Massa")
+);
+
+updateTransferPlaces();
+render();
+save();
+
+// FIM DO BLOCO SOCIAL 5
 
 })();
 </script>
