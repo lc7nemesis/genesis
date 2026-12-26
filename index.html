@@ -9,58 +9,130 @@
 <style>
 *{box-sizing:border-box}
 body{
-margin:0;background:#080910;color:#e8e6ff;
+margin:0;
+background:#080910;
+color:#e8e6ff;
 font-family:system-ui,sans-serif;
-padding:20px 14px 100px
+padding:20px 14px 110px
 }
-main{max-width:750px;margin:auto}
+main{max-width:800px;margin:auto}
 h1{text-align:center;letter-spacing:9px;font-weight:300;margin-bottom:5px}
 h2{font-weight:500}
 .subtitle{text-align:center;color:#9690b0;font-size:11px;letter-spacing:3px;margin-bottom:24px}
-.panel{
-background:#11121e;border:1px solid #302943;
-border-radius:15px;padding:17px;margin:15px 0
+.panel,.item{
+background:#11121e;
+border:1px solid #302943;
+border-radius:15px;
+padding:16px;
+margin:14px 0
 }
 .label{font-size:11px;letter-spacing:2px;color:#9690b0}
 #clock{font-size:32px;margin:8px 0;font-variant-numeric:tabular-nums}
 button,input,select,textarea{
-font:inherit;border:1px solid #443963;
-border-radius:10px;color:#e8e6ff;background:#1b172b
+font:inherit;
+border:1px solid #443963;
+border-radius:10px;
+color:#e8e6ff;
+background:#1b172b
 }
 button{padding:12px;cursor:pointer}
 button.primary{background:#423168;width:100%;margin-top:12px}
 input,select,textarea{
-display:block;width:100%;padding:13px;margin:8px 0 15px;font-size:16px
+display:block;
+width:100%;
+padding:13px;
+margin:8px 0 15px;
+font-size:16px
 }
-textarea{min-height:110px;resize:vertical}
-canvas{
-display:block;width:100%;height:330px;
-border:1px solid #302943;border-radius:15px;
-background:#080910
-}
+textarea{min-height:100px;resize:vertical}
 nav{
-position:fixed;bottom:0;left:0;right:0;
-background:#11121e;border-top:1px solid #302943;
-display:flex;justify-content:center;z-index:10;
+position:fixed;
+bottom:0;left:0;right:0;
+background:#11121e;
+border-top:1px solid #302943;
+display:flex;
+justify-content:center;
+z-index:10;
 padding:10px 4px calc(10px + env(safe-area-inset-bottom))
 }
 nav button{
-flex:1;max-width:150px;background:none;border:0;
-font-size:11px;padding:8px 2px;color:#9690b0
+flex:1;max-width:150px;
+background:none;border:0;
+font-size:11px;padding:8px 2px;
+color:#9690b0
 }
 nav button.active{color:#e0d2ff;background:#272039}
 nav span{display:block;font-size:21px;margin-bottom:4px}
-.line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #282438}
+.hidden{display:none!important}
 small{color:#9690b0}
-.hidden{display:none}
-.item{border:1px solid #302943;border-radius:12px;padding:14px;margin:12px 0}
-.item h3{margin:5px 0;overflow-wrap:anywhere}
+.item h3{margin:6px 0;overflow-wrap:anywhere}
 .item p{white-space:pre-wrap;overflow-wrap:anywhere;color:#bcb5d4;font-size:14px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .danger{color:#ffb1b1}
 .event{padding:12px 0;border-bottom:1px solid #282438;overflow-wrap:anywhere}
-#notice{color:#b9a7ef;font-size:13px;min-height:20px}
+#notice{color:#b9a7ef;font-size:13px}
 footer{text-align:center;font-size:11px;color:#79728e;margin:25px 0}
+#space{
+position:relative;
+height:330px;
+overflow:hidden;
+border:1px solid #302943;
+border-radius:15px;
+background:
+radial-gradient(ellipse at center,#201634 0%,#080910 70%)
+}
+.star{
+position:absolute;
+width:2px;height:2px;
+background:#bcb5e0;
+border-radius:50%;
+pointer-events:none
+}
+.object{
+position:absolute;
+transform:translate(-50%,-50%);
+background:none;
+border:0;
+padding:4px;
+display:flex;
+flex-direction:column;
+align-items:center;
+max-width:110px
+}
+.orb{
+width:24px;height:24px;
+border-radius:50%;
+background:currentColor;
+box-shadow:0 0 18px currentColor
+}
+.object small{
+margin-top:7px;
+color:#e8e6ff;
+font-size:10px;
+overflow-wrap:anywhere
+}
+#path{
+display:flex;
+flex-wrap:wrap;
+gap:6px;
+margin-bottom:12px
+}
+#path button{font-size:12px;padding:8px}
+.line{
+display:flex;
+justify-content:space-between;
+gap:12px;
+padding:10px 0;
+border-bottom:1px solid #282438
+}
+.property{
+display:grid;
+grid-template-columns:1fr 1fr auto;
+gap:6px;
+align-items:center
+}
+.property input{margin:5px 0}
+.property button{padding:10px}
 </style>
 </head>
 <body>
@@ -69,45 +141,48 @@ footer{text-align:center;font-size:11px;color:#79728e;margin:25px 0}
 <div class="subtitle">MOTOR DA REALIDADE</div>
 
 <section id="world">
-<canvas id="space"></canvas>
+<div id="path"></div>
+<div id="space"></div>
 <div class="panel">
-<div class="label">TEMPO UNIVERSAL</div>
-<div id="clock">00:00:00</div>
-<div id="status"></div>
-<button class="primary" id="toggle">Congelar universo</button>
+<div class="label">LOCALIZAÇÃO ATUAL</div>
+<h2 id="location"></h2>
+<p id="locationDescription"></p>
+<div id="locationProperties"></div>
+<button class="primary" id="createHere">Criar neste lugar</button>
 </div>
 <div class="panel">
-<div class="label">ESTADO DA REALIDADE</div>
-<div id="counts"></div>
+<div class="label">EXISTÊNCIAS NESTE LOCAL</div>
+<div id="localObjects"></div>
+</div>
+<div class="panel">
+<div class="label">TEMPO UNIVERSAL</div>
+<div id="clock"></div>
+<div id="status"></div>
+<button class="primary" id="toggle"></button>
 </div>
 </section>
 
 <section id="forge" class="hidden">
 <h2>Forja do Criador</h2>
-<p><small>Materialize um novo elemento na realidade.</small></p>
 <div class="panel">
 <form id="creationForm">
 <label>Nome da criação</label>
-<input id="name" required maxlength="100" placeholder="Ex: Eternium">
+<input id="name" required maxlength="100">
 <label>Natureza</label>
-<select id="type">
-<option>Dimensão</option>
-<option>Planeta</option>
-<option>Estrela</option>
-<option>Entidade</option>
-<option>Civilização</option>
-<option>Artefato</option>
-<option>Lei da realidade</option>
-<option>Outro</option>
-</select>
+<select id="type"></select>
+<label>Local de existência</label>
+<select id="parent"></select>
 <label>Descrição e código de existência</label>
-<textarea id="description" placeholder="Descreva sua natureza, propriedades, poderes, comportamento e características..."></textarea>
+<textarea id="description"></textarea>
 <label>Cor de representação</label>
 <input type="color" id="color" value="#a78bfa">
-<button class="primary" id="createButton" type="submit">Materializar criação</button>
+<label>Propriedades individuais</label>
+<div id="properties"></div>
+<button type="button" id="addProperty">+ Adicionar propriedade</button>
+<button class="primary" type="submit" id="createButton">Materializar criação</button>
 <button type="button" id="cancelEdit" class="hidden">Cancelar edição</button>
 </form>
-<div id="notice"></div>
+<p id="notice"></p>
 </div>
 </section>
 
@@ -125,20 +200,24 @@ footer{text-align:center;font-size:11px;color:#79728e;margin:25px 0}
 <section id="authority" class="hidden">
 <h2>Autoridade do Criador</h2>
 <div class="panel">
+<div class="label">ESTADO DA REALIDADE</div>
+<div id="counts"></div>
+</div>
+<div class="panel">
 <div class="label">ARMAZENAMENTO</div>
-<p id="storage">Verificando...</p>
+<p id="storage"></p>
 <button class="primary" id="export">Exportar backup</button>
 <button class="primary" id="import">Restaurar backup</button>
 <input type="file" id="backupFile" accept=".json,application/json" class="hidden">
 </div>
 <div class="panel">
 <div class="label">SISTEMA</div>
-<p>GENESIS v0.2</p>
-<small>As criações são armazenadas neste navegador. Seus códigos são preservados como dados, não executados automaticamente.</small>
+<p>GENESIS v0.3</p>
+<small>Hierarquia dimensional ativa. Propriedades são dados descritivos e ainda não executam comportamentos.</small>
 </div>
 </section>
 
-<footer>GENESIS v0.2 — A CRIAÇÃO</footer>
+<footer>GENESIS v0.3 — AS LEIS DA EXISTÊNCIA</footer>
 </main>
 
 <nav>
@@ -154,53 +233,99 @@ footer{text-align:center;font-size:11px;color:#79728e;margin:25px 0}
 
 const KEY="genesis_universe_v1";
 const $=id=>document.getElementById(id);
-const types=["Dimensão","Planeta","Estrela","Entidade","Civilização","Artefato","Lei da realidade","Outro"];
+
+const types=[
+"Dimensão","Galáxia","Sistema estelar",
+"Estrela","Planeta","Satélite",
+"Continente","Território","Civilização",
+"Cidade","Construção","Espécie",
+"Entidade","Artefato","Tecnologia",
+"Lei da realidade","Outro"
+];
 
 let state={
+version:3,
 time:0,
 paused:false,
 objects:[],
-events:[]
+events:[],
+location:null
 };
 
 function normalize(data){
-if(!data || !Number.isFinite(data.time) || data.time<0)
-throw new Error("Backup inválido");
+if(!data||!Number.isFinite(data.time)||data.time<0)
+throw new Error("Dados inválidos");
 
-return {
+const objects=[];
+const ids=new Set();
+
+for(const o of Array.isArray(data.objects)?data.objects:[]){
+if(!o||typeof o.id!=="string"||ids.has(o.id)||
+typeof o.name!=="string")continue;
+
+ids.add(o.id);
+
+objects.push({
+id:o.id,
+name:o.name,
+type:types.includes(o.type)?o.type:"Outro",
+description:typeof o.description==="string"?o.description:"",
+color:/^#[0-9a-f]{6}$/i.test(o.color)?o.color:"#a78bfa",
+x:Number.isFinite(o.x)?o.x:Math.random(),
+y:Number.isFinite(o.y)?o.y:Math.random(),
+created:Number.isFinite(o.created)?o.created:0,
+parent:typeof o.parent==="string"?o.parent:null,
+properties:Array.isArray(o.properties)?
+o.properties.filter(p=>p&&typeof p.key==="string"&&typeof p.value==="string"): []
+});
+}
+
+const map=new Map(objects.map(o=>[o.id,o]));
+
+for(const o of objects){
+const seen=new Set([o.id]);
+let p=o.parent;
+
+while(p!==null){
+if(seen.has(p)||!map.has(p)){
+o.parent=null;
+break;
+}
+seen.add(p);
+p=map.get(p).parent;
+}
+}
+
+return{
+version:3,
 time:data.time,
 paused:data.paused===true,
-objects:Array.isArray(data.objects)?data.objects.filter(o=>
-o && typeof o.id==="string" &&
-typeof o.name==="string" &&
-types.includes(o.type) &&
-typeof o.description==="string" &&
-typeof o.color==="string" &&
-Number.isFinite(o.x) &&
-Number.isFinite(o.y)
-):[],
-events:Array.isArray(data.events)?data.events.filter(e=>
-e && typeof e.text==="string" &&
-Number.isFinite(e.time)
-).slice(0,500):[]
+objects,
+events:Array.isArray(data.events)?
+data.events.filter(e=>e&&typeof e.text==="string"&&Number.isFinite(e.time)).slice(0,1000):[],
+location:map.has(data.location)?data.location:null
 };
 }
 
 try{
-const old=localStorage.getItem(KEY);
-if(old)state=normalize(JSON.parse(old));
-}catch(e){}
+const saved=localStorage.getItem(KEY);
+if(saved)state=normalize(JSON.parse(saved));
+}catch(e){
+alert("Não foi possível carregar o estado anterior. Restaure seu backup pela Autoridade.");
+}
 
 let editing=null;
 let last=performance.now();
 
-function formatTime(value){
-const s=Math.floor(value);
-return [
-Math.floor(s/3600),
-Math.floor(s/60)%60,
-s%60
-].map(n=>String(n).padStart(2,"0")).join(":");
+function make(tag,text,className){
+const el=document.createElement(tag);
+if(text!==undefined)el.textContent=text;
+if(className)el.className=className;
+return el;
+}
+
+function find(id){
+return state.objects.find(o=>o.id===id);
 }
 
 function save(){
@@ -216,16 +341,35 @@ return false;
 
 function log(text){
 state.events.unshift({time:state.time,text});
-state.events=state.events.slice(0,500);
+state.events=state.events.slice(0,1000);
+}
+
+function formatTime(value){
+const s=Math.floor(value);
+return[
+Math.floor(s/3600),
+Math.floor(s/60)%60,
+s%60
+].map(n=>String(n).padStart(2,"0")).join(":");
+}
+
+function renderClock(){
+$("clock").textContent=formatTime(state.time);
+$("status").textContent=state.paused?
+"Universo congelado":"Universo ativo";
+$("toggle").textContent=state.paused?
+"Retomar universo":"Congelar universo";
 }
 
 function showPage(page){
 ["world","forge","archive","history","authority"].forEach(id=>{
 $(id).classList.toggle("hidden",id!==page);
 });
+
 document.querySelectorAll("nav button").forEach(b=>{
 b.classList.toggle("active",b.dataset.page===page);
 });
+
 window.scrollTo(0,0);
 render();
 }
@@ -234,22 +378,119 @@ document.querySelectorAll("nav button").forEach(b=>{
 b.onclick=()=>showPage(b.dataset.page);
 });
 
-function make(tag,text,className){
-const el=document.createElement(tag);
-if(text!==undefined)el.textContent=text;
-if(className)el.className=className;
-return el;
+function ancestry(id){
+const result=[];
+const seen=new Set();
+
+while(id!==null&&!seen.has(id)){
+seen.add(id);
+const o=find(id);
+if(!o)break;
+result.unshift(o);
+id=o.parent;
+}
+return result;
 }
 
-function renderClock(){
-$("clock").textContent=formatTime(state.time);
-$("status").textContent=state.paused?"Universo congelado":"Universo ativo";
-$("toggle").textContent=state.paused?"Retomar universo":"Congelar universo";
+function fullPath(id){
+return ["GENESIS",...ancestry(id).map(o=>o.name)].join(" / ");
+}
+
+function enter(id){
+if(id!==null&&!find(id))return;
+state.location=id;
+save();
+showPage("world");
+}
+
+function renderWorld(){
+const path=$("path");
+path.replaceChildren();
+
+const root=make("button","GENESIS");
+root.onclick=()=>enter(null);
+path.append(root);
+
+ancestry(state.location).forEach(o=>{
+const b=make("button",o.name);
+b.onclick=()=>enter(o.id);
+path.append(b);
+});
+
+const current=find(state.location);
+$("location").textContent=current?current.name:"Universo primordial";
+$("locationDescription").textContent=current?current.description:
+"Origem de todas as existências.";
+
+const props=$("locationProperties");
+props.replaceChildren();
+
+if(current){
+current.properties.forEach(p=>{
+const row=make("div",undefined,"line");
+row.append(make("span",p.key),make("span",p.value));
+props.append(row);
+});
+}
+
+const children=state.objects.filter(o=>o.parent===state.location);
+const space=$("space");
+space.replaceChildren();
+
+for(let i=0;i<75;i++){
+const star=make("span",undefined,"star");
+star.style.left=((i*37.73)%100)+"%";
+star.style.top=((i*61.31)%100)+"%";
+space.append(star);
+}
+
+children.forEach(o=>{
+const b=make("button",undefined,"object");
+b.style.left=(12+Math.max(0,Math.min(1,o.x))*76)+"%";
+b.style.top=(12+Math.max(0,Math.min(1,o.y))*70)+"%";
+
+const orb=make("span",undefined,"orb");
+orb.style.color=o.color;
+
+if(o.type==="Estrela"){
+orb.style.width="34px";
+orb.style.height="34px";
+}
+
+if(o.type==="Dimensão"){
+orb.style.width="42px";
+orb.style.height="42px";
+orb.style.background="transparent";
+orb.style.border="2px solid currentColor";
+}
+
+b.append(orb,make("small",o.name));
+b.onclick=()=>enter(o.id);
+space.append(b);
+});
+
+const list=$("localObjects");
+list.replaceChildren();
+
+if(!children.length){
+list.append(make("p","Nenhuma existência neste local."));
+}
+
+children.forEach(o=>{
+const row=make("div",undefined,"line");
+const text=make("div");
+text.append(make("div",o.name),make("small",o.type));
+const button=make("button","Acessar");
+button.onclick=()=>enter(o.id);
+row.append(text,button);
+list.append(row);
+});
 }
 
 function renderCounts(){
 const box=$("counts");
 box.replaceChildren();
+
 types.forEach(type=>{
 const row=make("div",undefined,"line");
 row.append(
@@ -264,34 +505,66 @@ function renderCollection(){
 const box=$("collection");
 box.replaceChildren();
 const query=$("search").value.toLowerCase();
+
 const objects=state.objects.filter(o=>
-(o.name+" "+o.type).toLowerCase().includes(query)
+(o.name+" "+o.type+" "+o.description).toLowerCase().includes(query)
 );
 
 if(!objects.length){
 box.append(make("p","Nenhuma criação encontrada."));
-return;
 }
 
 objects.forEach(o=>{
 const card=make("div",undefined,"item");
-const label=make("small",o.type);
-const name=make("h3",o.name);
-if(/^#[0-9a-f]{6}$/i.test(o.color))name.style.color=o.color;
-const desc=make("p",o.description||"Sem descrição.");
+const title=make("h3",o.name);
+title.style.color=o.color;
+
+card.append(
+make("small",o.type),
+title,
+make("small",fullPath(o.parent)),
+make("p",o.description||"Sem descrição.")
+);
+
+o.properties.forEach(p=>{
+const row=make("div",undefined,"line");
+row.append(make("span",p.key),make("span",p.value));
+card.append(row);
+});
+
 const actions=make("div",undefined,"actions");
+
+const access=make("button","Acessar");
+access.onclick=()=>enter(o.id);
+
 const edit=make("button","Modificar");
 edit.onclick=()=>editObject(o.id);
+
 const remove=make("button","Eliminar","danger");
 remove.onclick=()=>{
-if(!confirm("Eliminar "+o.name+" da realidade?"))return;
+const children=state.objects.filter(x=>x.parent===o.id);
+
+const message=children.length?
+"Eliminar "+o.name+"? Suas criações internas serão transferidas para o local superior.":
+"Eliminar "+o.name+" da realidade?";
+
+if(!confirm(message))return;
+
+children.forEach(x=>x.parent=o.parent);
+
+if(state.location===o.id)state.location=o.parent;
+
 state.objects=state.objects.filter(x=>x.id!==o.id);
+
+if(editing===o.id)resetForm();
+
 log(o.name+" foi eliminado da realidade.");
 save();
 render();
 };
-actions.append(edit,remove);
-card.append(label,name,desc,actions);
+
+actions.append(access,edit,remove);
+card.append(actions);
 box.append(card);
 });
 }
@@ -299,100 +572,109 @@ box.append(card);
 function renderEvents(){
 const box=$("events");
 box.replaceChildren();
+
 if(!state.events.length){
-box.append(make("p","O universo ainda não possui acontecimentos."));
+box.append(make("p","Nenhum acontecimento registrado."));
 }
+
 state.events.forEach(e=>{
-const item=make("div",undefined,"event");
-item.append(
-make("small",formatTime(e.time)),
-make("div",e.text)
-);
-box.append(item);
-});
-}
-
-function drawSpace(){
-const canvas=$("space");
-if(!canvas.clientWidth)return;
-const w=canvas.clientWidth;
-const h=330;
-const dpr=Math.min(devicePixelRatio||1,2);
-if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
-canvas.width=Math.round(w*dpr);
-canvas.height=Math.round(h*dpr);
-}
-const ctx=canvas.getContext("2d");
-ctx.setTransform(dpr,0,0,dpr,0,0);
-ctx.fillStyle="#080910";
-ctx.fillRect(0,0,w,h);
-
-for(let i=0;i<90;i++){
-ctx.fillStyle=i%7===0?"#bcb5e0":"#39364f";
-ctx.beginPath();
-ctx.arc((i*137.53)%w,(i*71.31)%h,i%7===0?1:0.5,0,Math.PI*2);
-ctx.fill();
-}
-
-if(!state.objects.length){
-const glow=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,45);
-glow.addColorStop(0,"#a78bfa");
-glow.addColorStop(1,"#080910");
-ctx.fillStyle=glow;
-ctx.fillRect(w/2-45,h/2-45,90,90);
-ctx.fillStyle="#e8ddff";
-ctx.beginPath();
-ctx.arc(w/2,h/2,4,0,Math.PI*2);
-ctx.fill();
-}
-
-state.objects.forEach(o=>{
-const x=20+Math.max(0,Math.min(1,o.x))*(w-40);
-const y=20+Math.max(0,Math.min(1,o.y))*(h-60);
-const r=o.type==="Estrela"?12:o.type==="Planeta"?10:o.type==="Dimensão"?16:5;
-const color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:"#a78bfa";
-ctx.shadowColor=color;
-ctx.shadowBlur=15;
-ctx.fillStyle=color;
-ctx.beginPath();
-ctx.arc(x,y,r,0,Math.PI*2);
-ctx.fill();
-ctx.shadowBlur=0;
-ctx.fillStyle="#e8e6ff";
-ctx.font="10px system-ui";
-ctx.textAlign="center";
-ctx.fillText(o.name.slice(0,22),x,y+r+14);
+const row=make("div",undefined,"event");
+row.append(make("small",formatTime(e.time)),make("div",e.text));
+box.append(row);
 });
 }
 
 function render(){
 renderClock();
+renderWorld();
 renderCounts();
 renderCollection();
 renderEvents();
-drawSpace();
 }
 
-function resetForm(){
+types.forEach(type=>{
+const option=make("option",type);
+option.value=type;
+$("type").append(option);
+});
+
+function fillParents(selected){
+const box=$("parent");
+box.replaceChildren();
+
+const root=make("option","GENESIS — Universo primordial");
+root.value="";
+box.append(root);
+
+state.objects.forEach(o=>{
+if(editing&&ancestry(o.id).some(x=>x.id===editing))return;
+
+const option=make("option",fullPath(o.id));
+option.value=o.id;
+box.append(option);
+});
+
+box.value=selected||"";
+if(box.selectedIndex<0)box.value="";
+}
+
+function addProperty(key="",value=""){
+const row=make("div",undefined,"property");
+
+const a=make("input");
+a.placeholder="Propriedade";
+a.value=key;
+
+const b=make("input");
+b.placeholder="Valor";
+b.value=value;
+
+const remove=make("button","×");
+remove.type="button";
+remove.onclick=()=>row.remove();
+
+row.append(a,b,remove);
+$("properties").append(row);
+}
+
+$("addProperty").onclick=()=>addProperty();
+
+function resetForm(parent=state.location){
 editing=null;
 $("creationForm").reset();
+$("properties").replaceChildren();
 $("createButton").textContent="Materializar criação";
 $("cancelEdit").classList.add("hidden");
+$("notice").textContent="";
+fillParents(parent);
 }
 
 function editObject(id){
-const o=state.objects.find(x=>x.id===id);
+const o=find(id);
 if(!o)return;
+
+resetForm(o.parent);
 editing=id;
+
 $("name").value=o.name;
 $("type").value=o.type;
 $("description").value=o.description;
 $("color").value=o.color;
+
+fillParents(o.parent);
+
+o.properties.forEach(p=>addProperty(p.key,p.value));
+
 $("createButton").textContent="Salvar transformação";
 $("cancelEdit").classList.remove("hidden");
-$("notice").textContent="";
+
 showPage("forge");
 }
+
+$("createHere").onclick=()=>{
+resetForm(state.location);
+showPage("forge");
+};
 
 $("cancelEdit").onclick=()=>{
 resetForm();
@@ -401,22 +683,47 @@ showPage("archive");
 
 $("creationForm").onsubmit=e=>{
 e.preventDefault();
+
 const name=$("name").value.trim();
 if(!name)return;
+
+const parent=$("parent").value||null;
+
+if(parent&&!find(parent)){
+alert("Local de existência inválido.");
+return;
+}
+
+if(editing&&ancestry(parent).some(o=>o.id===editing)){
+alert("Uma criação não pode existir dentro de si mesma.");
+return;
+}
+
+const properties=Array.from(
+$("properties").querySelectorAll(".property")
+).map(row=>{
+const inputs=row.querySelectorAll("input");
+return{key:inputs[0].value.trim(),value:inputs[1].value.trim()};
+}).filter(p=>p.key);
 
 const data={
 name,
 type:$("type").value,
 description:$("description").value,
-color:$("color").value
+color:$("color").value,
+parent,
+properties
 };
 
 if(editing){
-const o=state.objects.find(x=>x.id===editing);
-if(o){
+const o=find(editing);
+if(!o){
+alert("Criação não encontrada.");
+return;
+}
+
 Object.assign(o,data);
 log(name+" foi transformado pelo Criador.");
-}
 }else{
 state.objects.push({
 ...data,
@@ -425,14 +732,17 @@ x:Math.random(),
 y:Math.random(),
 created:state.time
 });
-log(name+" passou a existir.");
+
+log(name+" passou a existir em "+fullPath(parent)+".");
 }
 
 const saved=save();
-resetForm();
+resetForm(parent);
+
 $("notice").textContent=saved?
-"Criação materializada e armazenada.":
-"Criação em memória. Falha ao salvar.";
+"Existência registrada com sucesso.":
+"Falha ao salvar. Exporte um backup.";
+
 render();
 };
 
@@ -441,7 +751,9 @@ $("search").oninput=renderCollection;
 $("toggle").onclick=()=>{
 state.paused=!state.paused;
 last=performance.now();
-log(state.paused?"O Criador congelou o tempo.":"O Criador retomou o tempo.");
+log(state.paused?
+"O Criador congelou o tempo.":
+"O Criador retomou o tempo.");
 renderClock();
 save();
 };
@@ -451,7 +763,7 @@ const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
 a.href=url;
-a.download="genesis-backup.json";
+a.download="genesis-backup-v3.json";
 document.body.append(a);
 a.click();
 a.remove();
@@ -463,15 +775,21 @@ $("import").onclick=()=>$("backupFile").click();
 $("backupFile").onchange=async e=>{
 const file=e.target.files[0];
 if(!file)return;
+
 try{
 const restored=normalize(JSON.parse(await file.text()));
+
 if(!confirm("Substituir o universo atual pelo backup?"))return;
+
 state=restored;
 last=performance.now();
 resetForm();
-save();
+
+const saved=save();
 render();
-alert("Universo restaurado.");
+
+alert(saved?"Universo restaurado.":"Universo carregado, mas não foi possível salvar.");
+
 }catch(error){
 alert("Não foi possível restaurar este backup.");
 }finally{
@@ -483,9 +801,11 @@ function tick(){
 const now=performance.now();
 const delta=(now-last)/1000;
 last=now;
+
 if(!state.paused&&!document.hidden&&delta<2){
 state.time+=delta;
 }
+
 renderClock();
 save();
 }
@@ -496,11 +816,11 @@ save();
 });
 
 window.addEventListener("pagehide",save);
-window.addEventListener("resize",drawSpace);
 
-setInterval(tick,500);
+resetForm();
 render();
 save();
+setInterval(tick,500);
 </script>
 </body>
 </html>
